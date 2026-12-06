@@ -10,7 +10,10 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod migrate;
+mod people;
 mod schema;
+
+pub use people::{Contact, ContactPatch, LawfulBasis, NewContact, NewOrg, Org, OrgPatch, Owner};
 
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -42,18 +45,15 @@ impl From<rusqlite::Error> for CrmError {
 
 pub type Result<T> = std::result::Result<T, CrmError>;
 
-#[allow(dead_code)] // used from Task 2 on
 pub(crate) fn now() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
 }
 
-#[allow(dead_code)] // used from Task 2 on
 pub(crate) fn invalid<T>(msg: impl Into<String>) -> Result<T> {
     Err(CrmError::Invalid(msg.into()))
 }
 
 /// Conflict error for a stale write.
-#[allow(dead_code)] // used from Task 2 on
 pub(crate) fn stale<T: Serialize>(current: &T, changed_by: &str) -> CrmError {
     CrmError::Conflict {
         current: serde_json::to_value(current).unwrap_or(Value::Null),
@@ -74,7 +74,6 @@ pub struct Event {
 }
 
 /// Append a history row. Call inside the write's transaction.
-#[allow(dead_code)] // used from Task 2 on
 pub(crate) fn record(
     conn: &Connection,
     actor: &str,
