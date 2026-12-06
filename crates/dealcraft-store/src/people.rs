@@ -265,7 +265,7 @@ impl Crm {
             1,
             120,
         )?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "INSERT INTO owners (handle, display) VALUES (?1, ?2)
              ON CONFLICT(handle) DO UPDATE SET display = excluded.display",
@@ -285,7 +285,7 @@ impl Crm {
 
     pub fn owner_set_active(&mut self, handle: &str, active: bool, actor: &str) -> Result<Owner> {
         self.owner_get(handle)?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE owners SET active = ?1 WHERE handle = ?2",
             params![active, handle],
@@ -355,7 +355,7 @@ impl Crm {
         let phone = opt_text("phone", o.phone.as_deref(), 40)?;
         let owner = self.check_owner(o.owner.as_deref())?;
         let t = now();
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "INSERT INTO organizations (name, domain, phone, owner, notes, updated_by, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
@@ -397,7 +397,7 @@ impl Crm {
             None => cur.owner.clone(),
         };
         let notes = p.notes.clone().unwrap_or_else(|| cur.notes.clone());
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE organizations SET name = ?1, domain = ?2, phone = ?3, owner = ?4, notes = ?5,
                  version = version + 1, updated_by = ?6, updated_at = ?7 WHERE id = ?8",
@@ -495,7 +495,7 @@ impl Crm {
             },
         };
         let t = now();
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "INSERT INTO contacts (org_id, first_name, last_name, role, email, phone, owner, source, lawful_basis, notes, updated_by, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
@@ -557,7 +557,7 @@ impl Crm {
         };
         let basis = p.lawful_basis.unwrap_or(cur.lawful_basis);
         let notes = p.notes.clone().unwrap_or_else(|| cur.notes.clone());
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE contacts SET org_id = ?1, first_name = ?2, last_name = ?3, role = ?4, email = ?5, phone = ?6,
                  owner = ?7, source = ?8, lawful_basis = ?9, notes = ?10,

@@ -9,8 +9,13 @@
 //! - Money is integer cents; totals count EUR only and never convert.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod activities;
+mod leads;
 mod migrate;
 mod people;
+
+pub use activities::{Activity, ActivityFilter, ActivityKind, ActivityPatch, Due, NewActivity};
+pub use leads::{Convert, Converted, Lead, LeadPatch, LeadStatus, NewLead, FREE_MAIL_DOMAINS};
 mod pipeline;
 mod schema;
 

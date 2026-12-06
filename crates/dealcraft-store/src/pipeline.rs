@@ -257,7 +257,7 @@ impl Crm {
         for (s, p) in stages {
             clean.push((text("stage name", s, 1, 80)?, valid_probability(*p)?));
         }
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         let pos: i64 = tx.query_row(
             "SELECT COALESCE(MAX(position), -1) + 1 FROM pipelines",
             [],
@@ -341,7 +341,7 @@ impl Crm {
     }
 
     /// Rewrite positions 0..n in the given order.
-    fn renumber(tx: &rusqlite::Transaction<'_>, ids: &[i64]) -> Result<()> {
+    fn renumber(tx: &rusqlite::Connection, ids: &[i64]) -> Result<()> {
         for (i, id) in ids.iter().enumerate() {
             tx.execute(
                 "UPDATE stages SET position = ?1 WHERE id = ?2",
@@ -363,7 +363,7 @@ impl Crm {
         let name = text("stage name", name, 1, 80)?;
         let probability = valid_probability(probability)?;
         let mut order: Vec<i64> = p.stages.iter().map(|s| s.id).collect();
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "INSERT INTO stages (pipeline_id, name, position, probability) VALUES (?1, ?2, 0, ?3)",
             params![pipeline_id, name, probability],
@@ -406,7 +406,7 @@ impl Crm {
             .map(|s| s.id)
             .filter(|id| *id != stage_id)
             .collect();
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE stages SET name = ?1, probability = ?2 WHERE id = ?3",
             params![name, probability, stage_id],
@@ -461,7 +461,7 @@ impl Crm {
             .map(|s| s.id)
             .filter(|id| *id != stage_id)
             .collect();
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute("DELETE FROM stages WHERE id = ?1", [stage_id])?;
         Self::renumber(&tx, &order)?;
         record(
@@ -525,7 +525,7 @@ impl Crm {
             }
         };
         let t = now();
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "INSERT INTO deals (title, pipeline_id, stage_id, org_id, contact_id, value_cents, currency, expected_close, owner, recurring_months, updated_by, created_at, updated_at)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
@@ -580,7 +580,7 @@ impl Crm {
         };
         let commit = p.commit.unwrap_or(cur.commit);
         let recurring = valid_recurring(p.recurring_months.unwrap_or(cur.recurring_months))?;
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE deals SET title = ?1, org_id = ?2, contact_id = ?3, value_cents = ?4, currency = ?5, expected_close = ?6,
                  owner = ?7, is_commit = ?8, recurring_months = ?9, version = version + 1, updated_by = ?10, updated_at = ?11 WHERE id = ?12",
@@ -614,7 +614,7 @@ impl Crm {
             return Ok(cur);
         }
         let t = now();
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE deals SET stage_id = ?1, version = version + 1, updated_by = ?2, updated_at = ?3 WHERE id = ?4",
             params![stage_id, actor, t, id],
@@ -648,7 +648,7 @@ impl Crm {
         if cur.status != DealStatus::Open {
             return invalid(format!("deal {id} is already {}", cur.status.as_str()));
         }
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE deals SET status = ?1, lost_reason = ?2, closed_on = ?3, version = version + 1, updated_by = ?4, updated_at = ?5 WHERE id = ?6",
             params![status.as_str(), reason, iso(Some(on)), actor, now(), id],
@@ -691,7 +691,7 @@ impl Crm {
         if cur.status == DealStatus::Open {
             return invalid(format!("deal {id} is already open"));
         }
-        let tx = self.conn.transaction()?;
+        let tx = self.conn.savepoint()?;
         tx.execute(
             "UPDATE deals SET status = 'open', lost_reason = NULL, closed_on = NULL, version = version + 1, updated_by = ?1, updated_at = ?2 WHERE id = ?3",
             params![actor, now(), id],
