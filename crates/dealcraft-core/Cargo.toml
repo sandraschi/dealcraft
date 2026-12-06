@@ -1,0 +1,20 @@
+[package]
+name = "dealcraft-core"
+description = "dealcraft L1: tool catalog with read-only flags, call_tool for CLI, MCP and the window, craft-host adapter (DealHost), demo seed."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+dealcraft-store = { path = "../dealcraft-store" }
+craft-biz.workspace = true
+craft-host.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

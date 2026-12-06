@@ -1,0 +1,20 @@
+[package]
+name = "dealcraft-store"
+description = "dealcraft L1 store: owners, organizations, contact people, leads, pipelines, deals, activities and history on SQLite (WAL), with optimistic versions and GDPR export/erase."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

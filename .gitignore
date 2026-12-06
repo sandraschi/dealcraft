@@ -1,0 +1,9 @@
+/target
+/dist
+*.db
+*.db-wal
+*.db-shm
+*.bak
+*.tmp
+*.exe
+.superpowers/

@@ -1,0 +1,25 @@
+[package]
+name = "dealcraft-mcp"
+description = "dealcraft L2: one binary for the CLI (every verb takes --json), the MCP stdio server and the craft-host team server."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "dealcraft"
+path = "src/main.rs"
+
+[dependencies]
+dealcraft-core = { path = "../dealcraft-core" }
+dealcraft-store = { path = "../dealcraft-store" }
+craft-biz.workspace = true
+craft-host.workspace = true
+serde_json.workspace = true
+clap.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

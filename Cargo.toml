@@ -1,0 +1,35 @@
+[workspace]
+members = [
+    "crates/dealcraft-store",
+    "crates/dealcraft-core",
+    "crates/dealcraft-mcp",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["sandraschi fleet"]
+repository = "https://github.com/sandraschi/dealcraft"
+
+[workspace.dependencies]
+craft-biz = { path = "../craft-biz/crates/craft-biz" }
+craft-host = { path = "../craft-biz/crates/craft-host" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", default-features = false, features = ["std", "serde", "clock"] }
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
+thiserror = "2"
+clap = { version = "4.5", features = ["derive"] }
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
