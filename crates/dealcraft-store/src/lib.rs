@@ -11,7 +11,13 @@
 
 mod migrate;
 mod people;
+mod pipeline;
 mod schema;
+
+pub use pipeline::{
+    weighted, Board, Column, Deal, DealFilter, DealPatch, DealStatus, NewDeal, Pipeline, Stage,
+    StageChange,
+};
 
 pub use people::{Contact, ContactPatch, LawfulBasis, NewContact, NewOrg, Org, OrgPatch, Owner};
 
@@ -131,7 +137,7 @@ impl Crm {
 
     /// Defaults a new database needs (the "Sales" pipeline). Idempotent.
     fn seed_defaults(&mut self) -> Result<()> {
-        Ok(())
+        self.seed_default_pipeline()
     }
 
     pub fn schema_version(&self) -> Result<i64> {
