@@ -10,6 +10,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod activities;
+mod gdpr;
 mod leads;
 mod migrate;
 mod people;
