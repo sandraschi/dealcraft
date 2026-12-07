@@ -7,7 +7,8 @@
 
 use clap::{Parser, Subcommand};
 use craft_biz::mcp::{serve_stdio, tools_markdown, ToolHost};
-use dealcraft_core::{call_tool, tools, Ctx, APP, VERSION};
+use craft_host::client::{CommandSink, RemoteSink, SinkError};
+use dealcraft_core::{call_tool, tools, Ctx, DealHost, APP, VERSION};
 use dealcraft_store::Crm;
 use serde_json::{json, Map, Value};
 use std::path::PathBuf;
@@ -32,6 +33,10 @@ struct Cli {
     /// Print machine-readable JSON only.
     #[arg(long, global = true)]
     json: bool,
+    /// Team host URL (e.g. http://goliath:14135). Every verb, and `mcp`, then runs
+    /// on the host with your saved token (`dealcraft login`) or $DEALCRAFT_TOKEN.
+    #[arg(long, global = true)]
+    server: Option<String>,
     #[command(subcommand)]
     cmd: Cmd,
 }
@@ -191,7 +196,30 @@ enum Cmd {
     },
     /// MCP stdio server.
     Mcp,
+    /// Run the team host (craft-host): one process owns the database, the team
+    /// connects with `--server`. Prints the first owner's token once.
+    Serve {
+        #[arg(long, default_value_t = DEFAULT_PORT)]
+        port: u16,
+        /// Address to listen on. Localhost by default; LAN or Tailscale addresses on request.
+        #[arg(long, default_value = "127.0.0.1")]
+        bind: String,
+        /// Name of the first owner when the users file is new (default: your user name).
+        #[arg(long)]
+        owner: Option<String>,
+        /// Start a throwaway host, check it answers, exit.
+        #[arg(long)]
+        smoke: bool,
+    },
+    /// Save your token for a team host (Windows Credential Manager).
+    Login {
+        #[arg(long)]
+        token: String,
+    },
 }
+
+/// Registered in mcp-central-docs operations/WEBAPP_PORTS.md.
+const DEFAULT_PORT: u16 = 14135;
 
 fn default_db() -> PathBuf {
     if let Ok(p) = std::env::var("DEALCRAFT_DB") {
@@ -329,7 +357,9 @@ fn to_tool(cmd: Cmd) -> Result<(String, Value), String> {
             }
             Ok((tool, v))
         }
-        Cmd::Tools { .. } | Cmd::Mcp => Err("internal: not a tool verb".into()),
+        Cmd::Tools { .. } | Cmd::Mcp | Cmd::Serve { .. } | Cmd::Login { .. } => {
+            Err("internal: not a tool verb".into())
+        }
     }
 }
 
@@ -346,6 +376,204 @@ fn human_error(e: &str) -> String {
 
 struct Host {
     ctx: Ctx,
+}
+
+/// MCP server that forwards to a team host.
+struct RemoteHost {
+    sink: RemoteSink,
+}
+
+impl ToolHost for RemoteHost {
+    fn server_name(&self) -> &str {
+        APP
+    }
+    fn server_version(&self) -> &str {
+        VERSION
+    }
+    fn tools(&self) -> Vec<Value> {
+        tools()
+    }
+    fn call(&mut self, name: &str, args: &Value) -> Result<Value, String> {
+        self.sink.call(name, args).map_err(|e| match e {
+            SinkError::Conflict(c) => craft_host::conflict(c.current, &c.changed_by),
+            other => other.to_string(),
+        })
+    }
+}
+
+/// Exit codes: 1 error, 3 host not reachable, 4 changed by someone else.
+fn sink_exit(e: &SinkError) -> ExitCode {
+    eprintln!("dealcraft: {e}");
+    match e {
+        SinkError::Offline(_) => ExitCode::from(3),
+        SinkError::Conflict(_) => ExitCode::from(4),
+        _ => ExitCode::FAILURE,
+    }
+}
+
+fn token_for(url: &str) -> Result<String, String> {
+    if let Ok(t) = std::env::var("DEALCRAFT_TOKEN") {
+        if !t.trim().is_empty() {
+            return Ok(t.trim().to_string());
+        }
+    }
+    match craft_host::tokens::load_token(APP, url) {
+        Ok(Some(t)) => Ok(t),
+        Ok(None) => Err(format!(
+            "no token saved for {url}: run `dealcraft login --server {url} --token <token>` (ask the host owner for a token)"
+        )),
+        Err(e) => Err(format!("cannot read the saved token: {e}")),
+    }
+}
+
+fn remote(url: &str) -> Result<RemoteSink, String> {
+    let token = token_for(url)?;
+    RemoteSink::new(url, &token).map_err(|e| e.to_string())
+}
+
+/// Every verb through a team host.
+fn run_remote(url: &str, cmd: Cmd) -> ExitCode {
+    if let Cmd::Login { token } = cmd {
+        let mut sink = match RemoteSink::new(url, &token) {
+            Ok(s) => s,
+            Err(e) => return sink_exit(&e),
+        };
+        if let Err(e) = sink.call("deal_status", &json!({})) {
+            return sink_exit(&e);
+        }
+        return match craft_host::tokens::save_token(APP, url, &token) {
+            Ok(()) => {
+                println!("Token for {url} saved in the credential store.");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                eprintln!("dealcraft login: token works but could not be saved: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let mut sink = match remote(url) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("dealcraft: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if let Cmd::Mcp = cmd {
+        eprintln!("[dealcraft] MCP through team host {url}");
+        let mut host = RemoteHost { sink };
+        return match serve_stdio(&mut host) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("dealcraft mcp: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let (name, a) = match to_tool(cmd) {
+        Ok(x) => x,
+        Err(e) => {
+            eprintln!("dealcraft: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match sink.call(&name, &a) {
+        Ok(v) => {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            ExitCode::SUCCESS
+        }
+        Err(e) => sink_exit(&e),
+    }
+}
+
+fn serve_cmd(
+    db_path: &std::path::Path,
+    port: u16,
+    bind: &str,
+    owner: Option<String>,
+    smoke: bool,
+) -> ExitCode {
+    if smoke {
+        return match DealHost::new_memory()
+            .and_then(|h| craft_host::smoke(h).map_err(|e| e.to_string()))
+        {
+            Ok(v) => {
+                println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+                if v["ok"] == true {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                }
+            }
+            Err(e) => {
+                eprintln!("dealcraft serve --smoke: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    let addr: std::net::SocketAddr = match format!("{bind}:{port}")
+        .parse()
+        .or_else(|_| format!("[{bind}]:{port}").parse())
+    {
+        Ok(a) => a,
+        Err(_) => {
+            eprintln!("dealcraft serve: {bind:?} is not an IP address");
+            return ExitCode::FAILURE;
+        }
+    };
+    let crm = match Crm::open(db_path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("dealcraft: cannot open {}: {e}", db_path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let users_db = db_path.with_extension("users.db");
+    let data_dir = db_path
+        .parent()
+        .map(|p| p.join("host"))
+        .unwrap_or_else(|| PathBuf::from("host"));
+    let owner = owner.unwrap_or_else(|| dealcraft_core::handle(&cli_actor()));
+    match craft_host::bootstrap_owner(&users_db, &owner) {
+        Ok(Some(token)) => {
+            println!("First owner {owner:?} created. Token (shown once, keep it safe):\n  {token}");
+            println!("On each machine: dealcraft login --server http://<this-host>:{port} --token <token>");
+        }
+        Ok(None) => {}
+        Err(e) => {
+            eprintln!("dealcraft serve: users file {}: {e}", users_db.display());
+            return ExitCode::FAILURE;
+        }
+    }
+    let host = DealHost {
+        ctx: Ctx {
+            crm,
+            actor: "system".into(),
+            today: None,
+        },
+    };
+    match craft_host::serve(
+        host,
+        craft_host::HostConfig {
+            bind: addr,
+            users_db,
+            data_dir,
+        },
+    ) {
+        Ok(handle) => {
+            println!(
+                "dealcraft team host on http://{} (Ctrl+C to stop)",
+                handle.local_addr
+            );
+            loop {
+                std::thread::park();
+            }
+        }
+        Err(e) => {
+            eprintln!("dealcraft serve: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 impl ToolHost for Host {
@@ -384,6 +612,22 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let db_path = cli.db.clone().unwrap_or_else(default_db);
+    if let Cmd::Serve {
+        port,
+        bind,
+        owner,
+        smoke,
+    } = cli.cmd
+    {
+        return serve_cmd(&db_path, port, &bind, owner, smoke);
+    }
+    if let Some(url) = cli.server.clone() {
+        return run_remote(&url, cli.cmd);
+    }
+    if let Cmd::Login { .. } = cli.cmd {
+        eprintln!("dealcraft login needs --server <url>");
+        return ExitCode::FAILURE;
+    }
     let (crm, migrated) = match Crm::open_reporting(&db_path) {
         Ok(x) => x,
         Err(e) => {

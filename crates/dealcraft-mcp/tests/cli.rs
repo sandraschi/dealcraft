@@ -119,3 +119,55 @@ fn tools_doc_is_current() {
         "docs/TOOLS.md is stale: run `just docs`"
     );
 }
+
+#[test]
+fn serve_smoke_passes() {
+    let d = tempfile::tempdir().unwrap();
+    let out = bin()
+        .arg("--db")
+        .arg(d.path().join("s.db"))
+        .args(["serve", "--smoke"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["ok"], true, "{v}");
+}
+
+#[test]
+fn server_without_login_says_so() {
+    let d = tempfile::tempdir().unwrap();
+    let out = bin()
+        .arg("--db")
+        .arg(d.path().join("s.db"))
+        .args(["--server", "http://127.0.0.1:1", "status"])
+        .env("DEALCRAFT_TOKEN", "")
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("dealcraft login"), "{err}");
+}
+
+#[test]
+fn server_offline_exit_code_3() {
+    let d = tempfile::tempdir().unwrap();
+    let out = bin()
+        .arg("--db")
+        .arg(d.path().join("s.db"))
+        .args(["--server", "http://127.0.0.1:9", "status"])
+        .env("DEALCRAFT_TOKEN", format!("ch_{}", "a".repeat(64)))
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(3),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("not reachable"));
+}

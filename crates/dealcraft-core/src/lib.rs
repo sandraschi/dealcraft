@@ -3,9 +3,11 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 mod demo;
+pub mod host;
 mod tools;
 
 pub use demo::demo_seed;
+pub use host::DealHost;
 pub use tools::{is_known, is_read_only, tools, ToolDef, CATALOG};
 
 use chrono::{Local, NaiveDate};
