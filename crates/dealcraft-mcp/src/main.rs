@@ -221,18 +221,6 @@ enum Cmd {
 /// Registered in mcp-central-docs operations/WEBAPP_PORTS.md.
 const DEFAULT_PORT: u16 = 14135;
 
-fn default_db() -> PathBuf {
-    if let Ok(p) = std::env::var("DEALCRAFT_DB") {
-        return PathBuf::from(p);
-    }
-    let base = std::env::var("LOCALAPPDATA")
-        .or_else(|_| std::env::var("XDG_DATA_HOME"))
-        .map(PathBuf::from)
-        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".local").join("share")))
-        .unwrap_or_else(|_| PathBuf::from("."));
-    base.join("dealcraft").join("dealcraft.db")
-}
-
 /// Build an args object, dropping `None`s.
 fn args(pairs: &[(&str, Value)]) -> Value {
     let mut m = Map::new();
@@ -411,23 +399,8 @@ fn sink_exit(e: &SinkError) -> ExitCode {
     }
 }
 
-fn token_for(url: &str) -> Result<String, String> {
-    if let Ok(t) = std::env::var("DEALCRAFT_TOKEN") {
-        if !t.trim().is_empty() {
-            return Ok(t.trim().to_string());
-        }
-    }
-    match craft_host::tokens::load_token(APP, url) {
-        Ok(Some(t)) => Ok(t),
-        Ok(None) => Err(format!(
-            "no token saved for {url}: run `dealcraft login --server {url} --token <token>` (ask the host owner for a token)"
-        )),
-        Err(e) => Err(format!("cannot read the saved token: {e}")),
-    }
-}
-
 fn remote(url: &str) -> Result<RemoteSink, String> {
-    let token = token_for(url)?;
+    let token = dealcraft_core::team_token(url)?;
     RemoteSink::new(url, &token).map_err(|e| e.to_string())
 }
 
@@ -611,7 +584,7 @@ fn main() -> ExitCode {
         }
         return ExitCode::SUCCESS;
     }
-    let db_path = cli.db.clone().unwrap_or_else(default_db);
+    let db_path = cli.db.clone().unwrap_or_else(dealcraft_core::default_db);
     if let Cmd::Serve {
         port,
         bind,

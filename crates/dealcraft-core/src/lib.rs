@@ -7,7 +7,7 @@ pub mod host;
 mod tools;
 
 pub use demo::demo_seed;
-pub use host::DealHost;
+pub use host::{default_db, team_token, DealHost};
 pub use tools::{is_known, is_read_only, tools, ToolDef, CATALOG};
 
 use chrono::{Local, NaiveDate};

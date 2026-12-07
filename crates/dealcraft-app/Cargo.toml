@@ -1,0 +1,33 @@
+[package]
+name = "dealcraft-app"
+description = "dealcraft L3: desktop window (pipeline board, deals, leads, contacts, organizations, activities, my work, settings) on the craft-biz-ui suite frame, local or through a team host."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "dealcraft_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dealcraft-app"
+path = "src/main.rs"
+
+[dependencies]
+dealcraft-core = { path = "../dealcraft-core" }
+dealcraft-store = { path = "../dealcraft-store" }
+craft-biz.workspace = true
+craft-host.workspace = true
+craft-biz-ui = { path = "../../../craft-biz/crates/craft-biz-ui" }
+egui = { version = "0.37", default-features = false }
+serde_json.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+egui_kittest = "0.37"
+tempfile.workspace = true
+
+[lints]
+workspace = true

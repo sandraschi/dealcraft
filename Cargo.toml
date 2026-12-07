@@ -3,6 +3,7 @@ members = [
     "crates/dealcraft-store",
     "crates/dealcraft-core",
     "crates/dealcraft-mcp",
+    "crates/dealcraft-app",
 ]
 resolver = "2"
 
