@@ -320,3 +320,67 @@ fn long_title_does_not_panic() {
         h.run_steps(3);
     }
 }
+
+// ---------- Task 4: activities agenda and my work ----------
+
+fn subjects(sec: &[Value]) -> Vec<String> {
+    sec.iter()
+        .map(|a| a["subject"].as_str().unwrap_or("").to_string())
+        .collect()
+}
+
+#[test]
+fn agenda_sections_from_demo() {
+    let mut a = app(true);
+    let secs = a.agenda_sections();
+    let get = |k: &str| {
+        secs.iter()
+            .find(|(key, _)| *key == k)
+            .map(|(_, v)| subjects(v))
+            .unwrap()
+    };
+    assert_eq!(get("overdue"), ["Follow up on proposal (DEMO)"]);
+    assert_eq!(get("today"), ["Demo with the CTO (DEMO)"]);
+    assert_eq!(get("week"), ["Send onboarding offer (DEMO)"]);
+    assert!(get("later").is_empty());
+    a.mine_only = true;
+    let mine = a.agenda_sections();
+    let today: Vec<String> = mine
+        .iter()
+        .find(|(k, _)| *k == "today")
+        .map(|(_, v)| subjects(v))
+        .unwrap();
+    assert!(today.is_empty(), "the CTO demo belongs to hannes.mockinger");
+}
+
+#[test]
+fn checkbox_marks_done() {
+    let mut a = app(true);
+    let act = a.activities[0].clone();
+    let Action::Run { tool, args, .. } = a.done_action(&act) else {
+        panic!()
+    };
+    assert_eq!(tool, "deal_activity_done");
+    assert_eq!(args["version"], act["version"]);
+    a.call(&tool, &args).unwrap();
+    a.reload().unwrap();
+    assert!(a.activities.iter().all(|x| x["id"] != act["id"]));
+}
+
+#[test]
+fn my_work_counts_match_tool() {
+    let a = app(true);
+    let k = a.my_kpis();
+    let len = |key: &str| a.my[key].as_array().map(Vec::len).unwrap_or(0);
+    assert_eq!(
+        k,
+        (
+            len("overdue"),
+            len("today"),
+            len("open_deals"),
+            len("new_leads")
+        )
+    );
+    assert_eq!(a.me(), "joe.mocky");
+    assert_eq!(k.0, 1, "joe's overdue follow-up");
+}
