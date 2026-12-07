@@ -7,3 +7,7 @@
 *.tmp
 *.exe
 .superpowers/
+
+# editor and agent backup files
+*.bak-*
+*.bak_*
