@@ -41,7 +41,19 @@ pub fn default_db() -> std::path::PathBuf {
 
 pub struct DealHost {
     pub ctx: Ctx,
+    /// True when serving a team: tools that read or write files on this
+    /// machine are refused (they would act on the host's disk, not the
+    /// caller's).
+    pub serving: bool,
 }
+
+/// Tools that touch the local file system.
+pub const FILE_TOOLS: &[&str] = &[
+    "deal_quote_render",
+    "deal_quote_mail_draft",
+    "deal_mail_draft",
+    "deal_mail_ingest",
+];
 
 impl DealHost {
     /// In-memory database, for `serve --smoke` and tests.
@@ -53,6 +65,7 @@ impl DealHost {
                 today: None,
                 bus: None,
             },
+            serving: true,
         })
     }
 }
@@ -75,6 +88,12 @@ impl craft_host::HostApp for DealHost {
     }
 
     fn call(&mut self, actor: &str, tool: &str, args: &Value) -> Result<Value, String> {
+        let name = craft_biz::mcp::normalize_tool_name(tool);
+        if self.serving && FILE_TOOLS.contains(&name.as_str()) {
+            return Err(format!(
+                "{name} reads or writes files, so it only runs on the host machine (dealcraft CLI there), not through the team host"
+            ));
+        }
         self.ctx.actor = actor.to_string();
         call_tool(&mut self.ctx, tool, args)
     }

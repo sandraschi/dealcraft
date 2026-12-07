@@ -621,6 +621,7 @@ fn serve_cmd(
             today: None,
             bus: dealcraft_core::default_bus(),
         },
+        serving: true,
     };
     match craft_host::serve(
         host,

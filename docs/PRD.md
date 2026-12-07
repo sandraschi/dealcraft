@@ -78,7 +78,9 @@ by itself and keeps no per-person productivity figures.
   senders in formcraft (`form.submitted`) and gaincraft (`renewal.due`, `expansion.requested`) are
   the next plan; until then those events wait in the other crafts' inboxes or are rejected there.
   The quote PDF has only been tested as Typst source here (no Typst CLI on the build machine).
-  In team mode, PDFs, drafts and mail ingest use folders on the host machine, not the client's.
+  In team mode the host refuses PDF, draft and mail-ingest tools (they would act on the host's
+  disk); run them with the CLI on the host machine. Rendering in the teammate's own window is a
+  later step.
 - **Forecast, reports, importers** (Zoho, Pipedrive, HubSpot CSV): not built.
 - **SMBCraft integration**: not built.
 - **Release** (installer, mcpb bundle): not built.

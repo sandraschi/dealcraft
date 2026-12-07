@@ -27,6 +27,7 @@ impl Team {
                 today: None,
                 bus: None,
             },
+            serving: true,
         };
         let handle = serve(
             host,
@@ -151,4 +152,39 @@ fn backup_via_host() {
     assert!(path.starts_with(t.dir.path()));
     let copy = Crm::open(&path).unwrap();
     assert_eq!(copy.deal_list(&Default::default()).unwrap().len(), 1);
+}
+
+#[test]
+fn team_host_refuses_file_tools() {
+    // A member must not make the host read or write its own disk.
+    let t = Team::start();
+    let mut alice = t.user("alice", "member");
+    let d = alice
+        .call("deal_add", &json!({ "title": "Mock deal" }))
+        .unwrap();
+    let q = alice
+        .call("deal_quote_create", &json!({ "deal_id": d["id"] }))
+        .unwrap();
+    let out = t.dir.path().join("x").display().to_string();
+    for (tool, args) in [
+        (
+            "deal_quote_render",
+            json!({ "id": q["id"], "out_dir": out, "format": "typ" }),
+        ),
+        (
+            "deal_quote_mail_draft",
+            json!({ "id": q["id"], "out_dir": out }),
+        ),
+        (
+            "deal_mail_draft",
+            json!({ "contact_id": 1, "subject": "x", "body": "y", "out_dir": out }),
+        ),
+        ("deal_mail_ingest", json!({ "path": out })),
+    ] {
+        match alice.call(tool, &args) {
+            Err(SinkError::Tool(e)) => assert!(e.contains("host machine"), "{tool}: {e}"),
+            other => panic!("{tool}: {other:?}"),
+        }
+    }
+    assert!(!t.dir.path().join("x").exists());
 }

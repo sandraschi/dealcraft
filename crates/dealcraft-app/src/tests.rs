@@ -482,6 +482,7 @@ fn team() -> Team {
             today: None,
             bus: None,
         },
+        serving: true,
     };
     let handle = craft_host::serve(
         host,

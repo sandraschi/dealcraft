@@ -316,7 +316,10 @@ impl DealApp {
     pub fn local(ctx: Ctx, db_label: String) -> DealApp {
         let actor = ctx.actor.clone();
         let sink = LocalSink {
-            app: DealHost { ctx },
+            app: DealHost {
+                ctx,
+                serving: false,
+            },
             actor,
         };
         DealApp::with_sink(Box::new(sink), None, db_label)
