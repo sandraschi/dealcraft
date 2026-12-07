@@ -69,6 +69,7 @@ fn read_only_tools_do_not_write() {
         ("deal_quote_list", json!({"deal_id": deal})),
         ("deal_quote_show", json!({"id": quote})),
         ("deal_company_show", json!({})),
+        ("deal_mail_list", json!({"contact_id": contact})),
         ("deal_status", json!({})),
         ("deal_my_work", json!({})),
         ("deal_owner_list", json!({})),

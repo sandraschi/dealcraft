@@ -58,5 +58,9 @@ is out of date. Every tool is also a CLI verb (`dealcraft --help`). Dotted names
 | `deal_quote_reject` | Customer rejected a sent quote. | `id`, `version` | - |
 | `deal_quote_revise` | New draft revision of a sent, rejected or expired quote (same number); the old one is superseded. | `id` | - |
 | `deal_quote_render` | Write the quote as Typst source and (default) PDF into out_dir. PDF needs the Typst CLI (DEALCRAFT_TYPST or typst on PATH). | `id`, `out_dir` | `format` |
-| `deal_company_show` | Your company as printed on quotes: name, address, VAT id. | - | - |
-| `deal_company_set` | Set your company name, address (multi-line) and VAT id for quotes. null clears. | - | `address`, `name`, `vat_id` |
+| `deal_company_show` | Your company as printed on quotes and mail drafts: name, address, VAT id, sender e-mail. | - | - |
+| `deal_company_set` | Set your company name, address (multi-line), VAT id and sender e-mail for quotes and drafts. null clears. | - | `address`, `email`, `name`, `vat_id` |
+| `deal_mail_ingest` | Log e-mails against contacts by address: one .eml file, a folder of .eml files or a maildir (cur and new). Each matched message becomes a done e-mail activity on the contact and its open deal. Duplicates (same Message-ID) are skipped. | `path` | - |
+| `deal_mail_list` | Logged e-mails, newest first, of a contact or deal. | - | `contact_id`, `deal_id` |
+| `deal_mail_draft` | Write an .eml draft to a contact into out_dir (opens as an unsent draft in Outlook; never sent by dealcraft). | `contact_id`, `subject`, `body`, `out_dir` | `attach` |
+| `deal_quote_mail_draft` | Write an .eml draft offering a quote to the deal's contact. Attaches <number>-r<rev>.pdf from out_dir when present, or the attach file. | `id`, `out_dir` | `attach` |

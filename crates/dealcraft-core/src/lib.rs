@@ -4,6 +4,7 @@
 
 mod demo;
 pub mod host;
+mod mail;
 pub mod quote_doc;
 mod quote_tools;
 mod tools;
@@ -406,6 +407,7 @@ pub fn call_tool(ctx: &mut Ctx, name: &str, a: &Value) -> R<Value> {
     let actor = ctx.actor.clone();
     let today = ctx.today();
     match name.as_str() {
+        n if n.starts_with("deal_mail_") || n == "deal_quote_mail_draft" => mail::call(ctx, n, a),
         n if n.starts_with("deal_quote_") || n.starts_with("deal_company_") => {
             quote_tools::call(ctx, n, a)
         }

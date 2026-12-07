@@ -35,6 +35,7 @@ pub(crate) fn company(ctx: &Ctx) -> R<Value> {
         "name": g("company.name")?,
         "address": g("company.address")?,
         "vat_id": g("company.vat_id")?,
+        "email": g("company.email")?,
     }))
 }
 
@@ -183,6 +184,7 @@ pub(crate) fn call(ctx: &mut Ctx, name: &str, a: &Value) -> R<Value> {
                 ("name", "company.name"),
                 ("address", "company.address"),
                 ("vat_id", "company.vat_id"),
+                ("email", "company.email"),
             ] {
                 if let Some(v) = a.get(arg) {
                     let v = match v {
