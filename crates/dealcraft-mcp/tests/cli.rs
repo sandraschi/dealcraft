@@ -1,0 +1,121 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use serde_json::Value;
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+fn bin() -> Command {
+    Command::new(env!("CARGO_BIN_EXE_dealcraft"))
+}
+
+fn run_json(db: &std::path::Path, args: &[&str]) -> Value {
+    let out = bin()
+        .arg("--db")
+        .arg(db)
+        .arg("--json")
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout)
+        .unwrap_or_else(|e| panic!("{args:?}: {e}: {}", String::from_utf8_lossy(&out.stdout)))
+}
+
+#[test]
+fn mcp_probe() {
+    let d = tempfile::tempdir().unwrap();
+    let mut child = bin()
+        .arg("--db")
+        .arg(d.path().join("p.db"))
+        .arg("mcp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    {
+        let stdin = child.stdin.as_mut().unwrap();
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{}}}}"#
+        )
+        .unwrap();
+        writeln!(
+            stdin,
+            r#"{{"jsonrpc":"2.0","method":"notifications/initialized"}}"#
+        )
+        .unwrap();
+        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":2,"method":"tools/list"}}"#).unwrap();
+        writeln!(stdin, r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"deal_status","arguments":{{}}}}}}"#).unwrap();
+    }
+    drop(child.stdin.take());
+    let out = child.wait_with_output().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    let lines: Vec<Value> = text
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 3, "{text}");
+    assert_eq!(lines[0]["result"]["serverInfo"]["name"], "dealcraft");
+    assert_eq!(
+        lines[1]["result"]["tools"].as_array().unwrap().len(),
+        dealcraft_core::tools().len()
+    );
+    assert_eq!(lines[2]["result"]["isError"], false);
+}
+
+#[test]
+fn cli_json_parity() {
+    let d = tempfile::tempdir().unwrap();
+    let a = run_json(
+        &d.path().join("a.db"),
+        &["deal-add", "Mock deal", "--value", "1.000,00"],
+    );
+    let b = run_json(
+        &d.path().join("b.db"),
+        &[
+            "call",
+            "deal_add",
+            "--args",
+            r#"{"title":"Mock deal","value":"1.000,00"}"#,
+        ],
+    );
+    assert_eq!(a, b);
+    assert_eq!(a["value_cents"], 100_000);
+    let db = d.path().join("a.db");
+    let board = run_json(&db, &["board"]);
+    assert_eq!(board["columns"][0]["deals"][0]["title"], "Mock deal");
+    let id = a["id"].as_i64().unwrap().to_string();
+    let stage = board["columns"][1]["stage"]["id"]
+        .as_i64()
+        .unwrap()
+        .to_string();
+    let moved = run_json(&db, &["move", &id, &stage, "--version", "1"]);
+    assert_eq!(moved["version"], 2);
+    let won = run_json(&db, &["win", &id, "--version", "2"]);
+    assert_eq!(won["status"], "won");
+    // A stale version is refused with a readable message and a failing exit code.
+    let out = bin()
+        .arg("--db")
+        .arg(&db)
+        .args(["lose", &id, "--reason", "late", "--version", "1"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("changed by"));
+}
+
+#[test]
+fn tools_doc_is_current() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/TOOLS.md");
+    let committed = std::fs::read_to_string(&path).unwrap_or_default();
+    let generated = craft_biz::mcp::tools_markdown(dealcraft_core::APP, &dealcraft_core::tools());
+    assert!(
+        craft_biz::mcp::docs_in_sync(&committed, &generated),
+        "docs/TOOLS.md is stale: run `just docs`"
+    );
+}
