@@ -73,10 +73,12 @@ by itself and keeps no per-person productivity figures.
 
 - **Window:** built (v0.1.0). No undo yet; no in-window login dialog (team mode is chosen with
   `DEALCRAFT_SERVER` before start).
-- **Quotes, mail, bus:** built on the dealcraft side (v0.1.0). The receivers in gaincraft
-  (`deal.won`), contractcraft (`contract.requested`) and billcraft (`quote.accepted`) and the
-  senders in formcraft (`form.submitted`) and gaincraft (`renewal.due`, `expansion.requested`) are
-  the next plan; until then those events wait in the other crafts' inboxes or are rejected there.
+- **Quotes, mail, bus:** built (v0.1.0) on both sides: gaincraft takes `deal.won` (account, ARR)
+  and sends `renewal.due` / `expansion.requested`; contractcraft drafts a contract from
+  `contract.requested`; billcraft drafts an invoice from `quote.accepted`; formcraft sends
+  `form.submitted` (`form_route_leads`). Checked end to end on one machine with a shared bus
+  folder. A deal that has both an accepted quote and a signed contract can be invoiced twice
+  (quote by billcraft, contract by contractcraft's `contract.signed`); pick one path per deal.
   The quote PDF has only been tested as Typst source here (no Typst CLI on the build machine).
   In team mode the host refuses PDF, draft and mail-ingest tools (they would act on the host's
   disk); run them with the CLI on the host machine. Rendering in the teammate's own window is a

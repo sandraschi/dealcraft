@@ -130,6 +130,10 @@ fn contract_request_emits() {
     assert_eq!(e.payload["counterparty"], "Mock Software GmbH");
     assert_eq!(e.payload["term_months"], 24);
     assert_eq!(e.payload["value_cents"], 300_000);
+    assert_eq!(
+        e.payload["annual_value_cents"], 300_000,
+        "3.000,00 every 12 months"
+    );
     // a note on the deal records the request
     let acts = ok(
         &mut c,

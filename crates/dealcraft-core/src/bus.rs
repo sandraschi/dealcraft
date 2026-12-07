@@ -172,6 +172,7 @@ fn contract_request(ctx: &mut Ctx, a: &Value) -> R<Value> {
         "counterparty": parties["org"],
         "counterparty_email": parties["contact_email"],
         "value_cents": value,
+        "annual_value_cents": d.recurring_months.map(|m| value.saturating_mul(12) / m.max(1)),
         "currency": d.currency,
         "term_months": term.or(d.recurring_months.map(|_| 12)),
         "quote_number": quote.as_ref().map(|q| q.number.clone()),
