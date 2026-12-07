@@ -8,7 +8,7 @@
 //!   with `VACUUM INTO '<db>.v<old>.bak'` (never overwriting a backup).
 //! - A database newer than this build is refused.
 
-use crate::schema::SCHEMA_V1;
+use crate::schema::{SCHEMA_V1, SCHEMA_V2};
 use crate::{CrmError, Result, SCHEMA_VERSION};
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
@@ -19,8 +19,16 @@ pub(crate) struct Migration {
     pub apply: fn(&Transaction<'_>) -> Result<()>,
 }
 
-/// Ordered; the last version must equal `SCHEMA_VERSION`. Empty at v1.
-pub(crate) const MIGRATIONS: &[Migration] = &[];
+/// Ordered; the last version must equal `SCHEMA_VERSION`.
+pub(crate) const MIGRATIONS: &[Migration] = &[Migration {
+    version: 2,
+    apply: v2,
+}];
+
+fn v2(tx: &Transaction<'_>) -> Result<()> {
+    tx.execute_batch(SCHEMA_V2)?;
+    Ok(())
+}
 
 /// What opening the database did to an existing file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -111,4 +119,40 @@ pub(crate) fn upgrade(conn: &mut Connection, path: Option<&Path>) -> Result<Opti
         to: SCHEMA_VERSION,
         backup,
     }))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migration_v1_to_v2_keeps_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("deals.db");
+        {
+            let mut conn = Connection::open(&db).unwrap();
+            let tx = conn.transaction().unwrap();
+            tx.execute_batch(SCHEMA_V1).unwrap();
+            stamp(&tx, 1).unwrap();
+            tx.execute(
+                "INSERT INTO pipelines (name, position) VALUES ('Old', 0)",
+                [],
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+        let (crm, migrated) = crate::Crm::open_reporting(&db).unwrap();
+        let m = migrated.unwrap();
+        assert_eq!((m.from, m.to), (1, 2));
+        assert!(m.backup.unwrap().exists());
+        assert_eq!(crm.schema_version().unwrap(), 2);
+        let names: Vec<String> = crm
+            .pipeline_list()
+            .unwrap()
+            .into_iter()
+            .map(|p| p.name)
+            .collect();
+        assert!(names.contains(&"Old".to_string()));
+    }
 }

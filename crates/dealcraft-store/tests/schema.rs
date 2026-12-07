@@ -67,5 +67,8 @@ fn backup_refuses_existing_file() {
     ));
     let fresh = d.path().join("copy.db");
     crm.backup_to(&fresh).unwrap();
-    assert_eq!(Crm::open(&fresh).unwrap().schema_version().unwrap(), 1);
+    assert_eq!(
+        Crm::open(&fresh).unwrap().schema_version().unwrap(),
+        dealcraft_store::SCHEMA_VERSION
+    );
 }

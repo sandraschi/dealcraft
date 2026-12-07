@@ -14,6 +14,11 @@ mod gdpr;
 mod leads;
 mod migrate;
 mod people;
+mod quotes;
+
+pub use quotes::{
+    quote_totals, NewQuoteLine, Quote, QuoteLine, QuoteStatus, QuoteTotals, VAT_RATES,
+};
 
 pub use activities::{Activity, ActivityFilter, ActivityKind, ActivityPatch, Due, NewActivity};
 pub use leads::{Convert, Converted, Lead, LeadPatch, LeadStatus, NewLead, FREE_MAIL_DOMAINS};
@@ -35,7 +40,7 @@ use std::path::Path;
 
 pub use migrate::Migrated;
 
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum CrmError {

@@ -155,3 +155,65 @@ CREATE TABLE events (
 );
 CREATE INDEX events_entity ON events(entity, entity_id);
 "#;
+
+/// Schema v2 (Tier 4): quotes, mail log, bus de-duplication, per-pipeline
+/// task hand-over. Applied by `migrate::MIGRATIONS`.
+pub(crate) const SCHEMA_V2: &str = r#"
+CREATE TABLE quotes (
+    id          INTEGER PRIMARY KEY,
+    deal_id     INTEGER NOT NULL REFERENCES deals(id),
+    number      TEXT NOT NULL,
+    revision    INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
+    status      TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'sent', 'accepted', 'rejected', 'superseded')),
+    valid_until TEXT,
+    discount_bp INTEGER NOT NULL DEFAULT 0 CHECK (discount_bp BETWEEN 0 AND 10000),
+    currency    TEXT NOT NULL DEFAULT 'EUR',
+    notes       TEXT NOT NULL DEFAULT '',
+    sent_on     TEXT,
+    decided_on  TEXT,
+    version     INTEGER NOT NULL DEFAULT 1,
+    updated_by  TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL,
+    UNIQUE (number, revision)
+);
+CREATE INDEX quotes_deal ON quotes(deal_id);
+
+CREATE TABLE quote_lines (
+    id          INTEGER PRIMARY KEY,
+    quote_id    INTEGER NOT NULL REFERENCES quotes(id),
+    position    INTEGER NOT NULL,
+    description TEXT NOT NULL CHECK (length(description) BETWEEN 1 AND 500),
+    qty_milli   INTEGER NOT NULL CHECK (qty_milli > 0),
+    unit_cents  INTEGER NOT NULL CHECK (unit_cents >= 0),
+    vat_pct     INTEGER NOT NULL CHECK (vat_pct IN (0, 10, 13, 20))
+);
+CREATE INDEX quote_lines_quote ON quote_lines(quote_id, position);
+
+CREATE TABLE mail_log (
+    id          INTEGER PRIMARY KEY,
+    message_id  TEXT NOT NULL UNIQUE,
+    direction   TEXT NOT NULL CHECK (direction IN ('in', 'out')),
+    at          TEXT NOT NULL,
+    from_addr   TEXT NOT NULL,
+    to_addrs    TEXT NOT NULL,
+    subject     TEXT NOT NULL,
+    contact_id  INTEGER REFERENCES contacts(id),
+    deal_id     INTEGER REFERENCES deals(id),
+    activity_id INTEGER REFERENCES activities(id),
+    path        TEXT,
+    logged_at   TEXT NOT NULL,
+    logged_by   TEXT NOT NULL
+);
+CREATE INDEX mail_log_contact ON mail_log(contact_id);
+CREATE INDEX mail_log_deal ON mail_log(deal_id);
+
+CREATE TABLE bus_seen (
+    event_id TEXT PRIMARY KEY,
+    kind     TEXT NOT NULL,
+    at       TEXT NOT NULL
+);
+
+ALTER TABLE pipelines ADD COLUMN send_tasks INTEGER NOT NULL DEFAULT 0 CHECK (send_tasks IN (0, 1));
+"#;
