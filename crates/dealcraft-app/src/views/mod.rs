@@ -48,3 +48,21 @@ pub fn empty_state(ui: &mut Ui, app: &mut DealApp, f: &mut Frame, title: &str) -
     });
     true
 }
+
+/// "1.250,00 EUR" from cents.
+pub fn money(cents: i64, currency: &str) -> String {
+    format!(
+        "{} {currency}",
+        craft_biz::Money::from_cents(cents).format_de()
+    )
+}
+
+/// Shorten for one-line layouts; the full text goes in the tooltip.
+pub fn short(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        let cut: String = s.chars().take(max.saturating_sub(1)).collect();
+        format!("{cut}\u{2026}")
+    }
+}
