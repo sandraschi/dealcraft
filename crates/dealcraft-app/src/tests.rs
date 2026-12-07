@@ -384,3 +384,75 @@ fn my_work_counts_match_tool() {
     assert_eq!(a.me(), "joe.mocky");
     assert_eq!(k.0, 1, "joe's overdue follow-up");
 }
+
+// ---------- Task 5: settings, menus, coverage ----------
+
+#[test]
+fn every_tool_has_a_place_in_the_window() {
+    craft_biz_ui::coverage::check(&dealcraft_core::tools(), COVERAGE).unwrap();
+}
+
+#[test]
+fn menus_have_insert_and_commands() {
+    let a = app(true);
+    let m = a.menus(&craft_biz_ui::app::Frame::idle());
+    let titles: Vec<&str> = m.middle.iter().map(|x| x.title.as_str()).collect();
+    assert_eq!(titles, ["Insert", "Commands"]);
+    let insert: Vec<&str> = m.middle[0].items.iter().map(|i| i.label.as_str()).collect();
+    assert!(
+        insert.contains(&"New deal") && insert.contains(&"New lead"),
+        "{insert:?}"
+    );
+}
+
+#[test]
+fn owner_toggle_and_stage_actions() {
+    let a = app(true);
+    let joe = a
+        .owners
+        .iter()
+        .find(|o| o["handle"] == "joe.mocky")
+        .unwrap()
+        .clone();
+    match a.owner_toggle_action(&joe) {
+        Action::Run { tool, args, .. } => {
+            assert_eq!(tool, "deal_owner_active");
+            assert_eq!(args, json!({ "handle": "joe.mocky", "active": false }));
+        }
+        other => panic!("{other:?}"),
+    }
+    let stage = a.pipelines[0]["stages"][4].clone();
+    let acts = a.stage_actions(&stage);
+    assert!(matches!(
+        action_for(&acts, "deal_stage_update"),
+        Action::Form { .. }
+    ));
+    assert!(matches!(
+        action_for(&acts, "deal_stage_delete"),
+        Action::Confirm { .. }
+    ));
+}
+
+#[test]
+fn settings_actions_and_history() {
+    let a = app(true);
+    let acts = a.settings_actions();
+    for tool in [
+        "deal_owner_upsert",
+        "deal_pipeline_add",
+        "deal_reassign",
+        "deal_gdpr_export",
+        "deal_gdpr_erase",
+    ] {
+        action_for(&acts, tool);
+    }
+    assert!(
+        acts.iter()
+            .all(|(_, x)| !matches!(x, Action::Run { tool, .. } if tool == "deal_demo_seed")),
+        "demo only on an empty database"
+    );
+    assert!(!a.history.is_empty());
+    assert!(a.history[0]["kind"].is_string());
+    let empty = app(false);
+    action_for(&empty.settings_actions(), "deal_demo_seed");
+}
