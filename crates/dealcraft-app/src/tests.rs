@@ -456,3 +456,111 @@ fn settings_actions_and_history() {
     let empty = app(false);
     action_for(&empty.settings_actions(), "deal_demo_seed");
 }
+
+// ---------- Task 6: team mode ----------
+
+struct Team {
+    _handle: craft_host::ServerHandle,
+    url: String,
+    owner: String,
+    _dir: tempfile::TempDir,
+}
+
+fn team() -> Team {
+    let dir = tempfile::tempdir().unwrap();
+    let users = dir.path().join("deal.users.db");
+    let owner = craft_host::bootstrap_owner(&users, "joe.mocky")
+        .unwrap()
+        .unwrap();
+    let host = DealHost {
+        ctx: Ctx {
+            crm: dealcraft_store::Crm::open(&dir.path().join("deal.db")).unwrap(),
+            actor: "system".into(),
+            today: None,
+        },
+    };
+    let handle = craft_host::serve(
+        host,
+        craft_host::HostConfig {
+            bind: "127.0.0.1:0".parse().unwrap(),
+            users_db: users,
+            data_dir: dir.path().join("host"),
+        },
+    )
+    .unwrap();
+    Team {
+        url: format!("http://{}", handle.local_addr),
+        _handle: handle,
+        owner,
+        _dir: dir,
+    }
+}
+
+fn member(t: &Team, name: &str) -> String {
+    let mut o = craft_host::client::RemoteSink::new(&t.url, &t.owner).unwrap();
+    o.call(
+        "host_user_create",
+        &json!({ "name": name, "role": "member" }),
+    )
+    .unwrap()["token"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn remote_window_shows_team_data() {
+    let t = team();
+    let mut a = DealApp::remote(&t.url, &member(&t, "alice")).unwrap();
+    let mut bob = craft_host::client::RemoteSink::new(&t.url, &member(&t, "bob")).unwrap();
+    bob.call("deal_add", &json!({ "title": "Bob's deal" }))
+        .unwrap();
+    a.reload().unwrap();
+    assert_eq!(a.deals[0]["title"], "Bob's deal");
+    assert_eq!(a.me(), "alice");
+    assert!(a.status_info().contains("as alice"), "{}", a.status_info());
+    a.call("deal_add", &json!({ "title": "Alice's deal" }))
+        .unwrap();
+    a.reload().unwrap();
+    let mine = a
+        .deals
+        .iter()
+        .find(|d| d["title"] == "Alice's deal")
+        .unwrap();
+    assert_eq!(mine["owner"], "alice");
+}
+
+#[test]
+fn tick_picks_up_teammates_change() {
+    let t = team();
+    let mut a = DealApp::remote(&t.url, &member(&t, "alice")).unwrap();
+    a.reload().unwrap();
+    assert!(a.deals.is_empty());
+    let mut bob = craft_host::client::RemoteSink::new(&t.url, &member(&t, "bob")).unwrap();
+    bob.call("deal_add", &json!({ "title": "Fresh" })).unwrap();
+    a.last_tick = None;
+    a.tick();
+    assert_eq!(
+        a.deals.len(),
+        1,
+        "the tick reloaded after a teammate's change"
+    );
+}
+
+#[test]
+fn offline_banner_and_read_only() {
+    let mut a = DealApp::remote("http://127.0.0.1:9", &format!("ch_{}", "a".repeat(64))).unwrap();
+    assert!(a.reload().is_err());
+    assert!(a.offline.is_some());
+    assert_eq!(
+        a.call("deal_add", &json!({ "title": "x" })).unwrap_err(),
+        READ_ONLY_MSG
+    );
+    assert!(a.status_info().contains("not reachable"));
+    let mut h = harness(english(Shell::new(a, None)));
+    for v in 0..VIEWS {
+        h.state_mut().view = v;
+        h.run_steps(2);
+    }
+    assert!(h.query_all_by_label_contains("read only").count() >= 1);
+}
