@@ -215,3 +215,108 @@ fn stale_move_names_other_person() {
     let err = a.call(&tool, &args).unwrap_err();
     assert!(err.contains("Changed by user:alice"), "{err}");
 }
+
+// ---------- Task 3: lists and detail panels ----------
+
+fn action_for<'a>(acts: &'a [(String, Action)], tool: &str) -> &'a Action {
+    acts.iter()
+        .map(|(_, a)| a)
+        .find(|a| match a {
+            Action::Run { tool: t, .. }
+            | Action::Confirm { tool: t, .. }
+            | Action::Form { tool: t, .. } => t == tool,
+            Action::Select(_) => false,
+        })
+        .unwrap_or_else(|| panic!("no action for {tool}: {acts:?}"))
+}
+
+#[test]
+fn selecting_rows_opens_detail() {
+    let mut a = app(true);
+    let picks = [
+        (V_DEALS, a.deal_table().1[0].0.clone(), "deal"),
+        (V_LEADS, a.lead_table().1[0].0.clone(), "lead"),
+        (V_CONTACTS, a.contact_table().1[0].0.clone(), "contact"),
+        (V_ORGS, a.org_table().1[0].0.clone(), "org"),
+    ];
+    for (view, id, kind) in picks {
+        let id: i64 = id.parse().unwrap();
+        let s = match kind {
+            "deal" => Sel::Deal(id),
+            "lead" => Sel::Lead(id),
+            "contact" => Sel::Contact(id),
+            _ => Sel::Org(id),
+        };
+        a.select_record(s);
+        assert!(a.has_detail(view), "{kind}");
+        assert!(!a.detail_actions().is_empty(), "{kind}");
+    }
+    let mut sh = english(Shell::new(a, None));
+    sh.view = V_ORGS;
+    let mut h = harness(sh);
+    h.run_steps(3);
+}
+
+#[test]
+fn deal_detail_actions_carry_version() {
+    let mut a = app(true);
+    let id: i64 = a.deal_table().1[0].0.parse().unwrap();
+    a.select_record(Sel::Deal(id));
+    let acts = a.detail_actions();
+    let v = a.detail["deal"]["version"].clone();
+    for tool in ["deal_win", "deal_update", "deal_lose"] {
+        match action_for(&acts, tool) {
+            Action::Run { args, .. } => assert_eq!(args["version"], v),
+            Action::Form { prefill, .. } => assert!(
+                prefill.contains(&("version".to_string(), v.to_string())),
+                "{tool}"
+            ),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn convert_button_prefills_version() {
+    let mut a = app(true);
+    let id: i64 = a.lead_table().1[0].0.parse().unwrap();
+    a.select_record(Sel::Lead(id));
+    match action_for(&a.detail_actions(), "deal_lead_convert") {
+        Action::Form { prefill, .. } => {
+            assert!(prefill.contains(&("id".to_string(), id.to_string())));
+            assert!(prefill.iter().any(|(k, _)| k == "version"));
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn erase_needs_confirmation() {
+    let mut a = app(true);
+    let id: i64 = a.contact_table().1[0].0.parse().unwrap();
+    a.select_record(Sel::Contact(id));
+    match action_for(&a.detail_actions(), "deal_gdpr_erase") {
+        Action::Confirm { args, question, .. } => {
+            assert_eq!(args["confirm"], true);
+            assert_eq!(args["contact"], id);
+            assert!(!question.is_empty());
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn long_title_does_not_panic() {
+    let mut a = app(false);
+    let long = "Very long deal title ".repeat(9); // 189 chars, the store allows 200
+    a.call("deal_add", &json!({ "title": long.trim() }))
+        .unwrap();
+    a.reload().unwrap();
+    let id: i64 = a.deal_table().1[0].0.parse().unwrap();
+    a.select_record(Sel::Deal(id));
+    let mut h = harness(english(Shell::new(a, None)));
+    for v in [V_PIPELINE, V_DEALS] {
+        h.state_mut().view = v;
+        h.run_steps(3);
+    }
+}
