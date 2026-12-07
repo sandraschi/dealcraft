@@ -8,5 +8,9 @@ First version: data, CLI, MCP server, team host and the desktop window.
 - Leads (round robin, qualify, disqualify, convert), organizations, contact people, pipelines,
   deals, board with EUR totals, activities with overdue / today / week, hand-over of open work.
 - GDPR export and erase.
-- 42 MCP tools; every one is also `dealcraft call <tool>`.
+- Quotes with Austrian VAT, discount, validity, revisions and a Typst PDF.
+- Mail logging from `.eml` files, folders and maildirs; `.eml` drafts (dealcraft never sends).
+- Craft bus: won deals to gaincraft, accepted quotes to billcraft, contract requests to
+  contractcraft, deal tasks to taskcraft; web forms (formcraft) and renewals (gaincraft) come in.
+- 63 MCP tools; every one is also `dealcraft call <tool>`.
 - Team mode: `dealcraft serve`, `dealcraft login`, `--server`.

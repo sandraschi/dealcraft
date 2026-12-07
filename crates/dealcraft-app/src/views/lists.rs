@@ -9,7 +9,7 @@ use craft_biz_ui::Tone;
 use egui::{RichText, Ui};
 use serde_json::{json, Value};
 
-type Rows = Vec<(String, Vec<Cell>)>;
+pub(crate) type Rows = Vec<(String, Vec<Cell>)>;
 
 fn s(v: &Value) -> String {
     v.as_str().map(str::to_string).unwrap_or_default()
@@ -217,6 +217,20 @@ impl DealApp {
                     "+ Activity".into(),
                     Action::form("deal_activity_add", &[("deal_id", id.to_string())]),
                 ));
+                out.push((
+                    "+ Quote".into(),
+                    Action::run(
+                        "Quote created",
+                        "deal_quote_create",
+                        json!({ "deal_id": id }),
+                    ),
+                ));
+                if deal["status"] != "lost" {
+                    out.push((
+                        "Request contract".into(),
+                        Action::form("deal_contract_request", &[("id", id.to_string())]),
+                    ));
+                }
                 if deal["status"] == "open" {
                     out.push((
                         "Won".into(),
@@ -318,6 +332,18 @@ impl DealApp {
                         &[("contact_id", id.to_string()), p("org_id", &c["org_id"])],
                     ),
                 ));
+                if !c["email"].is_null() {
+                    out.push((
+                        "E-mail draft".into(),
+                        Action::form(
+                            "deal_mail_draft",
+                            &[
+                                ("contact_id", id.to_string()),
+                                ("out_dir", crate::default_out_dir()),
+                            ],
+                        ),
+                    ));
+                }
                 out.push((
                     "GDPR export".into(),
                     Action::Run {
@@ -359,13 +385,15 @@ impl DealApp {
                     d["activities"].as_array().map(Vec::as_slice).unwrap_or(&[]),
                 ));
             }
+            Some(Sel::Quote(_)) => out = self.quote_actions(d),
             None => {}
         }
         out
     }
 }
 
-fn table_page(
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn table_page(
     ui: &mut Ui,
     app: &mut DealApp,
     f: &mut Frame,
@@ -393,9 +421,11 @@ fn table_page(
         })
         .collect();
     let sel = match app.sel {
-        Some(Sel::Deal(i)) | Some(Sel::Lead(i)) | Some(Sel::Contact(i)) | Some(Sel::Org(i)) => {
-            Some(i.to_string())
-        }
+        Some(Sel::Deal(i))
+        | Some(Sel::Lead(i))
+        | Some(Sel::Contact(i))
+        | Some(Sel::Org(i))
+        | Some(Sel::Quote(i)) => Some(i.to_string()),
         None => None,
     };
     for ev in Table::new(salt, &cols, &rows)
@@ -555,7 +585,43 @@ pub fn detail(ui: &mut Ui, app: &mut DealApp, f: &mut Frame) -> bool {
                         ui,
                         d["activities"].as_array().map(Vec::as_slice).unwrap_or(&[]),
                     );
+                    let quotes = d["quotes"].as_array().cloned().unwrap_or_default();
+                    widgets::section(ui, f.t("Angebote", "Quotes"), Some(quotes.len()));
+                    for q in quotes {
+                        let st = s(&q["status"]);
+                        ui.horizontal(|ui| {
+                            if ui
+                                .link(format!("{} rev {}", s(&q["number"]), q["revision"]))
+                                .clicked()
+                            {
+                                if let Some(i) = q["id"].as_i64() {
+                                    Action::Select(Sel::Quote(i)).apply(f, app);
+                                }
+                            }
+                            widgets::pill(ui, &st, super::quotes::status_tone(&st));
+                            ui.label(money(
+                                q["totals"]["gross_cents"].as_i64().unwrap_or(0),
+                                q["currency"].as_str().unwrap_or("EUR"),
+                            ));
+                        });
+                    }
+                    let mail = d["mail"].as_array().cloned().unwrap_or_default();
+                    widgets::section(ui, f.t("E-Mails", "E-mails"), Some(mail.len()));
+                    for m in mail {
+                        ui.label(format!(
+                            "{} {}  {}",
+                            if m["direction"] == "in" {
+                                "\u{2193}"
+                            } else {
+                                "\u{2191}"
+                            },
+                            s(&m["at"]).get(..10).unwrap_or(""),
+                            short(&s(&m["subject"]), 50)
+                        ))
+                        .on_hover_text(s(&m["subject"]));
+                    }
                 }
+                Some(Sel::Quote(_)) => super::quotes::detail_body(ui, f, &d),
                 Some(Sel::Lead(_)) => {
                     let l = &d["lead"];
                     ui.heading(s(&l["title"]));

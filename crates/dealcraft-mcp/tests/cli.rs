@@ -174,3 +174,50 @@ fn server_offline_exit_code_3() {
     );
     assert!(String::from_utf8_lossy(&out.stderr).contains("not reachable"));
 }
+
+#[test]
+fn quote_cli_roundtrip() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("q.db");
+    let d = run_json(&db, &["deal-add", "Wartung", "--value", "1.000,00"]);
+    let deal = d["id"].to_string();
+    let q = run_json(&db, &["quote-add", &deal]);
+    assert_eq!(q["number"].as_str().unwrap().len(), "Q-2026-001".len());
+    let id = q["id"].to_string();
+    let q = run_json(
+        &db,
+        &[
+            "quote-line",
+            &id,
+            "--version",
+            "1",
+            "Wartung",
+            "--qty",
+            "2",
+            "--price",
+            "500,00",
+        ],
+    );
+    assert_eq!(q["totals"]["gross_cents"], 120_000);
+    let q = run_json(&db, &["quote-send", &id, "--version", "2"]);
+    assert_eq!(q["status"], "sent");
+    let q = run_json(&db, &["quote-accept", &id, "--version", "3"]);
+    assert_eq!(q["status"], "accepted");
+    assert_eq!(q["bus"], "off");
+    let list = run_json(&db, &["quotes", "--deal", &deal]);
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    let shown = run_json(&db, &["quote", &id]);
+    assert_eq!(shown["deal_title"], "Wartung");
+    let out = dir.path().join("out");
+    let r = run_json(
+        &db,
+        &["quote-pdf", &id, "--out", out.to_str().unwrap(), "--typ"],
+    );
+    assert!(std::path::Path::new(r["typ"].as_str().unwrap()).exists());
+    assert_eq!(run_json(&db, &["inbox"])["bus"], "off");
+    assert_eq!(run_json(&db, &["outbox"]), serde_json::json!([]));
+    let mails = dir.path().join("mails");
+    std::fs::create_dir(&mails).unwrap();
+    let r = run_json(&db, &["mail-ingest", mails.to_str().unwrap()]);
+    assert_eq!(r["logged"], 0);
+}

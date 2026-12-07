@@ -2,6 +2,16 @@
 
 ## 0.1.0 (unreleased)
 
+- Quotes, mail and craft bus (schema v2, migrated with a backup of the old file): quotes with
+  AT VAT, discount, validity, revisions and a Typst PDF; company details; `.eml` / maildir mail
+  logging and `.eml` drafts; hand-over of won deals (gaincraft), accepted quotes (billcraft),
+  contract requests (contractcraft) and deal tasks (taskcraft, per pipeline); inbox for formcraft
+  web forms and gaincraft renewals / expansions with exactly-once application; outbox status.
+  Window: Quotes page and detail, quotes and e-mails on the deal panel, E-mail draft on contacts,
+  Settings > Company / Mail and craft bus / task toggle. CLI: `quotes`, `quote`, `quote-add`,
+  `quote-line`, `quote-send`, `quote-accept`, `quote-pdf`, `mail-ingest`, `inbox`, `outbox`.
+  63 MCP tools.
+
 - Window `dealcraft-app`: pipeline board (drag to move, EUR totals and weighted per stage,
   "No next step"), my work, deals / leads / contacts / organizations with detail panels, activities
   agenda, settings (team, pipelines and stages, hand-over, GDPR, demo data, history); every tool

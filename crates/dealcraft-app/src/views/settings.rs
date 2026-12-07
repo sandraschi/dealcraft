@@ -36,9 +36,44 @@ impl DealApp {
         ]
     }
 
+    /// Turn task hand-over to taskcraft on or off for a pipeline.
+    pub fn send_tasks_action(&self, p: &Value) -> Action {
+        let on = p["send_tasks"] == true;
+        Action::run(
+            if on {
+                "Tasks stay here"
+            } else {
+                "Tasks go to taskcraft"
+            },
+            "deal_pipeline_send_tasks",
+            json!({ "id": p["id"], "on": !on }),
+        )
+    }
+
     /// The buttons of the settings page that are not per row.
     pub fn settings_actions(&self) -> Vec<(String, Action)> {
+        let c = |k: &str| self.company[k].as_str().unwrap_or("").to_string();
         let mut v = vec![
+            (
+                "Company details".to_string(),
+                Action::form(
+                    "deal_company_set",
+                    &[
+                        ("name", c("name")),
+                        ("address", c("address")),
+                        ("vat_id", c("vat_id")),
+                        ("email", c("email")),
+                    ],
+                ),
+            ),
+            (
+                "Log e-mails".to_string(),
+                Action::form("deal_mail_ingest", &[]),
+            ),
+            (
+                "Check inbox".to_string(),
+                Action::run("Inbox checked", "deal_inbox_drain", json!({})),
+            ),
             (
                 "Add salesperson".to_string(),
                 Action::form("deal_owner_upsert", &[]),
@@ -108,6 +143,19 @@ pub fn show(ui: &mut Ui, app: &mut DealApp, f: &mut Frame) {
         }
         ui.add_space(8.0);
 
+        // Company
+        widgets::section(ui, f.t("Firma (Angebote, Entw\u{fc}rfe)", "Company (quotes, drafts)"), None);
+        for k in ["name", "address", "vat_id", "email"] {
+            if let Some(v) = app.company[k].as_str() {
+                ui.label(v.replace('\n', ", "));
+            }
+        }
+        if app.company["name"].is_null() {
+            ui.label(f.t("Noch keine Firmendaten.", "No company details yet."));
+        }
+        buttons(ui, app, f, pick(&["Company details"]));
+        ui.add_space(8.0);
+
         // Team
         widgets::section(ui, f.t("Team", "Team"), Some(app.owners.len()));
         for o in app.owners.clone() {
@@ -129,7 +177,18 @@ pub fn show(ui: &mut Ui, app: &mut DealApp, f: &mut Frame) {
         // Pipelines
         widgets::section(ui, f.t("Pipelines und Phasen", "Pipelines and stages"), Some(app.pipelines.len()));
         for p in app.pipelines.clone() {
-            ui.label(RichText::new(p["name"].as_str().unwrap_or("")).strong());
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(p["name"].as_str().unwrap_or("")).strong());
+                let on = p["send_tasks"] == true;
+                let txt = if on {
+                    f.t("Aufgaben gehen an taskcraft (aus)", "Tasks go to taskcraft (turn off)")
+                } else {
+                    f.t("Aufgaben an taskcraft senden", "Send tasks to taskcraft")
+                };
+                if ui.small_button(txt).clicked() {
+                    app.send_tasks_action(&p).apply(f, app);
+                }
+            });
             for st in p["stages"].as_array().cloned().unwrap_or_default() {
                 ui.horizontal(|ui| {
                     ui.label(format!(
@@ -147,6 +206,36 @@ pub fn show(ui: &mut Ui, app: &mut DealApp, f: &mut Frame) {
             }
         }
         buttons(ui, app, f, pick(&["New pipeline", "Add stage"]));
+        ui.add_space(8.0);
+
+        // Mail and craft bus
+        widgets::section(ui, f.t("E-Mail und Craft-Bus", "Mail and craft bus"), Some(app.outbox.len()));
+        ui.label(f.t(
+            "E-Mails (.eml, Ordner oder Maildir) werden Kontakten per Adresse zugeordnet. dealcraft sendet nie selbst; Entw\u{fc}rfe sind .eml-Dateien.",
+            "E-mails (.eml, folder or maildir) are matched to contacts by address. dealcraft never sends; drafts are .eml files.",
+        ));
+        buttons(ui, app, f, pick(&["Log e-mails", "Check inbox"]));
+        for e in app.outbox.clone() {
+            let st = e["state"].as_str().unwrap_or("");
+            ui.horizontal(|ui| {
+                widgets::pill(
+                    ui,
+                    st,
+                    match st {
+                        "done" => Tone::Ok,
+                        "failed" => Tone::Danger,
+                        _ => Tone::Info,
+                    },
+                );
+                ui.label(format!(
+                    "{}  {} \u{2192} {}",
+                    e["created"].as_str().unwrap_or("").get(..16).unwrap_or(""),
+                    e["kind"].as_str().unwrap_or(""),
+                    e["target"].as_str().unwrap_or("")
+                ))
+                .on_hover_text(e["error"].as_str().unwrap_or(""));
+            });
+        }
         ui.add_space(8.0);
 
         // GDPR

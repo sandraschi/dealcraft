@@ -42,7 +42,7 @@ the small case. Design: `mcp-central-docs/projects/craft-fleet-expansion/specs/2
 - Bulk hand-over of open work between salespeople.
 - GDPR export and erase, history scrubbed on erase; source and lawful basis per person.
 - Optimistic versions on every record; history (event) row for every write.
-- CLI (curated verbs plus `call` for all 42 tools) and MCP stdio server; DEMO seed.
+- CLI (curated verbs plus `call` for all 63 tools) and MCP stdio server; DEMO seed.
 - Team mode on craft-host: `serve` (port 14135), `login`, `--server`; roles, tokens, conflicts,
   long-poll change feed, backups, audit export.
 - Desktop window `dealcraft-app` on the suite frame: pipeline board with drag to move, my work,
@@ -50,6 +50,17 @@ the small case. Design: `mcp-central-docs/projects/craft-fleet-expansion/specs/2
   every tool reachable (coverage test), menu bar and Help suite, light / dark, EN / DE, Ctrl+wheel
   zoom. Works local or on the team host (`DEALCRAFT_SERVER`) with live refresh, "changed by X"
   and a read-only offline banner.
+- Quotes (schema v2): lines with quantity, net unit price and Austrian VAT (0, 10, 13, 20 %),
+  discount, validity (30 days by default), numbers `Q-<year>-<NNN>`, revisions, draft / sent /
+  accepted / rejected / expired (computed) / superseded; totals per VAT rate, half-up rounding.
+  Typst source and PDF through the Typst CLI (no fake PDF without it); company details printed.
+- Mail: `.eml` files, folders and maildirs are logged against contacts by address as done e-mail
+  activities on the contact's open deal, de-duplicated by Message-ID; `.eml` drafts to a contact
+  or offering a quote (PDF attached), opened as unsent drafts in Outlook. Nothing is sent.
+- Craft bus: deal won to gaincraft, accepted quote to billcraft, contract request to
+  contractcraft, deal tasks to taskcraft (opt-in per pipeline); inbox turns formcraft web forms
+  into leads and gaincraft renewals / expansions into deals, each event applied once. Outbox
+  shows what the other crafts did with every hand-over.
 
 ## Boundaries
 
@@ -62,9 +73,12 @@ by itself and keeps no per-person productivity figures.
 
 - **Window:** built (v0.1.0). No undo yet; no in-window login dialog (team mode is chosen with
   `DEALCRAFT_SERVER` before start).
-- **Quotes** with PDF, **mail logging** (`.eml` ingest, reply drafts): not built.
-- **Hand-over on won deals** to gaincraft, contractcraft, billcraft, taskcraft over the craft bus,
-  and web-to-lead from formcraft: not built.
+- **Quotes, mail, bus:** built on the dealcraft side (v0.1.0). The receivers in gaincraft
+  (`deal.won`), contractcraft (`contract.requested`) and billcraft (`quote.accepted`) and the
+  senders in formcraft (`form.submitted`) and gaincraft (`renewal.due`, `expansion.requested`) are
+  the next plan; until then those events wait in the other crafts' inboxes or are rejected there.
+  The quote PDF has only been tested as Typst source here (no Typst CLI on the build machine).
+  In team mode, PDFs, drafts and mail ingest use folders on the host machine, not the client's.
 - **Forecast, reports, importers** (Zoho, Pipedrive, HubSpot CSV): not built.
 - **SMBCraft integration**: not built.
 - **Release** (installer, mcpb bundle): not built.

@@ -568,3 +568,143 @@ fn offline_banner_and_read_only() {
     }
     assert!(h.query_all_by_label_contains("read only").count() >= 1);
 }
+
+// ---------- Tier 4: quotes, mail, bus ----------
+
+fn labels(acts: &[(String, Action)]) -> Vec<String> {
+    acts.iter().map(|(l, _)| l.clone()).collect()
+}
+
+fn find<'a>(acts: &'a [(String, Action)], label: &str) -> &'a Action {
+    &acts
+        .iter()
+        .find(|(l, _)| l == label)
+        .unwrap_or_else(|| panic!("no {label} in {:?}", labels(acts)))
+        .1
+}
+
+#[test]
+fn quotes_view_lists_and_drives_the_lifecycle() {
+    let mut a = app(false);
+    let d = a.call("deal_add", &json!({ "title": "Wartung" })).unwrap();
+    let q = a
+        .call("deal_quote_create", &json!({ "deal_id": d["id"] }))
+        .unwrap();
+    a.reload().unwrap();
+    assert_eq!(a.quotes.len(), 1);
+    let (_, rows) = a.quote_table();
+    assert_eq!(rows.len(), 1);
+    let qid = q["id"].as_i64().unwrap();
+    a.select_record(Sel::Quote(qid));
+    assert_eq!(a.detail["number"], "Q-2026-001");
+    let acts = a.detail_actions();
+    let l = labels(&acts);
+    for want in ["Add line", "Edit", "Send", "PDF", "E-mail draft"] {
+        assert!(l.contains(&want.to_string()), "{want} missing in {l:?}");
+    }
+    assert!(!l.contains(&"Accept".to_string()));
+    // add a line, then send
+    a.call(
+        "deal_quote_line_add",
+        &json!({ "id": qid, "version": a.detail["version"], "description": "Wartung", "unit_price": "100,00" }),
+    )
+    .unwrap();
+    a.reload().unwrap();
+    let acts = a.detail_actions();
+    assert!(labels(&acts).iter().any(|x| x.starts_with("Remove line")));
+    let Action::Run { tool, args, .. } = find(&acts, "Send").clone() else {
+        panic!("send is a run")
+    };
+    a.call(&tool, &args).unwrap();
+    a.reload().unwrap();
+    let acts = a.detail_actions();
+    let l = labels(&acts);
+    for want in ["Accept", "Reject", "Revise", "PDF"] {
+        assert!(l.contains(&want.to_string()), "{want} missing in {l:?}");
+    }
+    assert!(!l.contains(&"Add line".to_string()));
+    assert!(matches!(find(&acts, "Accept"), Action::Confirm { .. }));
+}
+
+#[test]
+fn deal_detail_offers_quote_and_contract() {
+    let mut a = app(true);
+    let id = a.deals[0]["id"].as_i64().unwrap();
+    a.select_record(Sel::Deal(id));
+    assert!(a.detail["quotes"].is_array(), "deal_show lists quotes");
+    assert!(a.detail["mail"].is_array(), "deal_show lists mail");
+    let l = labels(&a.detail_actions());
+    assert!(l.contains(&"+ Quote".to_string()), "{l:?}");
+    assert!(l.contains(&"Request contract".to_string()), "{l:?}");
+}
+
+#[test]
+fn contact_detail_offers_mail_draft() {
+    let mut a = app(true);
+    let id = a.contacts[0]["id"].as_i64().unwrap();
+    a.select_record(Sel::Contact(id));
+    let acts = a.detail_actions();
+    let Action::Form { tool, prefill } = find(&acts, "E-mail draft") else {
+        panic!("form")
+    };
+    assert_eq!(tool, "deal_mail_draft");
+    assert!(prefill
+        .iter()
+        .any(|(k, v)| k == "contact_id" && v == &id.to_string()));
+    assert!(prefill.iter().any(|(k, v)| k == "out_dir" && !v.is_empty()));
+}
+
+#[test]
+fn settings_offer_company_mail_bus_and_task_toggle() {
+    let a = app(true);
+    let l = labels(&a.settings_actions());
+    for want in ["Company details", "Log e-mails", "Check inbox"] {
+        assert!(l.contains(&want.to_string()), "{want} missing in {l:?}");
+    }
+    let p = a.pipelines[0].clone();
+    let Action::Run { tool, args, .. } = a.send_tasks_action(&p) else {
+        panic!("run")
+    };
+    assert_eq!(tool, "deal_pipeline_send_tasks");
+    assert_eq!(args["on"], true);
+}
+
+#[test]
+fn wiring_and_drain_tool_declared() {
+    let a = app(false);
+    let (consumed, emitted) = a.wiring();
+    let c: Vec<&str> = consumed.iter().map(|x| x.0).collect();
+    let e: Vec<&str> = emitted.iter().map(|x| x.0).collect();
+    assert_eq!(c, ["form.submitted", "renewal.due", "expansion.requested"]);
+    assert_eq!(
+        e,
+        [
+            "deal.won",
+            "quote.accepted",
+            "contract.requested",
+            "task.requested"
+        ]
+    );
+    assert_eq!(a.drain_tool(), Some("deal_inbox_drain"));
+}
+
+#[test]
+fn demo_has_a_quote_for_the_screenshot() {
+    let a = app(true);
+    assert!(!a.quotes.is_empty());
+    assert_eq!(a.company["name"], "Mocky Consulting OG (DEMO)");
+}
+
+#[test]
+fn select_by_quote_number_opens_newest_revision() {
+    let mut a = app(true);
+    let number = a.quotes[0]["number"].as_str().unwrap().to_string();
+    a.select(&number);
+    assert_eq!(a.sel, Some(Sel::Quote(a.quotes[0]["id"].as_i64().unwrap())));
+    a.select("Q-1999-999");
+    assert_eq!(
+        a.sel,
+        Some(Sel::Quote(a.quotes[0]["id"].as_i64().unwrap())),
+        "unknown number keeps selection"
+    );
+}

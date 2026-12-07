@@ -68,6 +68,47 @@ dealcraft call deal_reopen --args '{"id":7,"version":4}'
 
 Notes (`activity-add note ...`) are logged as done. `done <id> --version V` closes an activity.
 
+## Quotes
+
+```powershell
+dealcraft quote-add 7                              # draft for deal 7, valid 30 days
+dealcraft quote-line 3 --version 1 "Wartung 2027" --qty 12 --price 950,00
+dealcraft quote-line 3 --version 2 "Fachbuch" --price 49,90 --vat 10
+dealcraft call deal_quote_update --args '{"id":3,"version":3,"discount_pct":"5"}'
+dealcraft quote-pdf 3 --out C:\temp\angebote          # PDF (needs Typst), --typ for the source only
+dealcraft quote-send 3 --version 4
+dealcraft quote-accept 3 --version 5               # billcraft gets an invoice draft (craft bus)
+```
+
+Only drafts change. To change a sent quote, revise it (`deal_quote_revise`): same number, next
+revision, the old one is superseded. A sent quote past its validity shows as expired and cannot
+be accepted; revise it with a new date. Company name, address, UID and sender e-mail for the PDF
+and drafts: Settings > Company details. PDFs need the Typst CLI (`winget install --id
+Typst.Typst`, or set `DEALCRAFT_TYPST` to typst.exe).
+
+## Mail
+
+dealcraft never sends mail. `dealcraft mail-ingest <path>` logs an `.eml` file, a folder of
+`.eml` files or a maildir (`cur` and `new`): each message whose sender or recipient is a contact
+becomes a done e-mail activity on that contact and its open deal; the same Message-ID is logged
+once. Drafts (`deal_mail_draft`, `deal_quote_mail_draft`, or the E-mail draft buttons) are `.eml`
+files; Outlook opens them as unsent drafts, Thunderbird via "Edit as new".
+
+## Craft bus
+
+| dealcraft sends | to | when |
+|---|---|---|
+| `deal.won` | gaincraft | a deal is won |
+| `quote.accepted` | billcraft | a quote is accepted |
+| `contract.requested` | contractcraft | Deal detail > Request contract |
+| `task.requested` | taskcraft | a task on a deal whose pipeline sends tasks (Settings > Pipelines) |
+
+dealcraft receives `form.submitted` (formcraft, becomes a lead) and `renewal.due` /
+`expansion.requested` (gaincraft, become deals). Settings > Check inbox (or `dealcraft inbox`)
+applies them; each event is applied once even if it is delivered twice. `dealcraft outbox` and
+Settings > Mail and craft bus show whether the other crafts applied or rejected what was sent.
+`DEALCRAFT_BUS=off` turns the bus off; hand-overs then report "off".
+
 ## Pipelines and stages
 
 `deal_pipeline_add` with stages and probabilities, `deal_stage_add` / `deal_stage_update` to add,

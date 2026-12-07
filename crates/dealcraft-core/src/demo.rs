@@ -211,7 +211,41 @@ fn seed(ctx: &mut Ctx) -> Result<Value, String> {
             json!({ "title": t, "person_name": p, "org_name": o, "email": e, "source": "DEMO" }),
         )?;
     }
+    if ctx
+        .crm
+        .setting_get("company.name")
+        .map_err(|e| e.to_string())?
+        .is_none()
+    {
+        call(
+            ctx,
+            "deal_company_set",
+            json!({ "name": "Mocky Consulting OG (DEMO)", "address": "Musterstra\u{df}e 1\n1090 Wien", "vat_id": "ATU00000000", "email": "office@mocky-consulting.example" }),
+        )?;
+    }
+    let mut quotes = 0;
+    if let Some(d) = deal_ids.first() {
+        let q = call(ctx, "deal_quote_create", json!({ "deal_id": d }))?;
+        let id = q["id"].clone();
+        let q = call(
+            ctx,
+            "deal_quote_line_add",
+            json!({ "id": id, "version": q["version"], "description": "Implementation (DEMO)", "qty": "12", "unit_price": "950,00" }),
+        )?;
+        let q = call(
+            ctx,
+            "deal_quote_line_add",
+            json!({ "id": id, "version": q["version"], "description": "Training day (DEMO)", "qty": "1,5", "unit_price": "1.200,00" }),
+        )?;
+        call(
+            ctx,
+            "deal_quote_send",
+            json!({ "id": id, "version": q["version"] }),
+        )?;
+        quotes = 1;
+    }
     Ok(json!({
+        "quotes": quotes,
         "owners": 2,
         "organizations": org_ids.len(),
         "contacts": contact_ids.len(),

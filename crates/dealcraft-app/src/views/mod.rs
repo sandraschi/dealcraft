@@ -4,6 +4,7 @@
 pub mod activities;
 pub mod lists;
 pub mod pipeline;
+pub mod quotes;
 pub mod settings;
 
 use crate::{Action, DealApp, READ_ONLY_MSG};

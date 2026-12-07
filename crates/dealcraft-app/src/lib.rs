@@ -28,8 +28,9 @@ pub const V_LEADS: usize = 3;
 pub const V_CONTACTS: usize = 4;
 pub const V_ORGS: usize = 5;
 pub const V_ACTIVITIES: usize = 6;
-pub const V_SETTINGS: usize = 7;
-pub const VIEWS: usize = 8;
+pub const V_QUOTES: usize = 7;
+pub const V_SETTINGS: usize = 8;
+pub const VIEWS: usize = 9;
 
 /// How often the window asks for teammates' changes.
 const TICK: Duration = Duration::from_secs(3);
@@ -113,7 +114,54 @@ pub const COVERAGE: &[(&str, &str)] = &[
         "deal_demo_seed",
         "Empty states > Load demo data; Commands > Load demo data",
     ),
+    ("deal_quote_list", "Quotes table; deal detail > Quotes"),
+    ("deal_quote_show", "Quote detail panel"),
+    ("deal_quote_create", "Deal detail > + Quote; Quotes > New"),
+    ("deal_quote_line_add", "Quote detail > Add line"),
+    ("deal_quote_line_remove", "Quote detail > Remove line"),
+    ("deal_quote_update", "Quote detail > Edit"),
+    ("deal_quote_send", "Quote detail > Send"),
+    ("deal_quote_accept", "Quote detail > Accept"),
+    ("deal_quote_reject", "Quote detail > Reject"),
+    ("deal_quote_revise", "Quote detail > Revise"),
+    ("deal_quote_render", "Quote detail > PDF"),
+    ("deal_quote_mail_draft", "Quote detail > E-mail draft"),
+    (
+        "deal_company_show",
+        "Settings > Company; quote PDFs and drafts",
+    ),
+    (
+        "deal_company_set",
+        "Settings > Company details; Commands > Company details",
+    ),
+    (
+        "deal_mail_ingest",
+        "Settings > Log e-mails; Commands > Log e-mails",
+    ),
+    ("deal_mail_list", "Deal detail > E-mails"),
+    ("deal_mail_draft", "Contact detail > E-mail draft"),
+    ("deal_contract_request", "Deal detail > Request contract"),
+    (
+        "deal_inbox_drain",
+        "Settings > Check inbox; Commands > Check inbox; bus panel",
+    ),
+    ("deal_outbox_list", "Settings > Craft bus (sent hand-overs)"),
+    (
+        "deal_pipeline_send_tasks",
+        "Settings > Pipelines > Send tasks to taskcraft",
+    ),
 ];
+
+/// Where PDFs and drafts go unless the user picks another folder:
+/// Documents\DealCraft in the user's home (worked out at run time).
+pub fn default_out_dir() -> String {
+    std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .map(|h| Path::new(&h).join("Documents").join("DealCraft"))
+        .unwrap_or_else(|_| std::env::temp_dir().join("DealCraft"))
+        .display()
+        .to_string()
+}
 
 /// What a click in a view should do. Views forward it to the frame; tests
 /// check it without drawing.
@@ -181,6 +229,7 @@ pub enum Sel {
     Lead(i64),
     Contact(i64),
     Org(i64),
+    Quote(i64),
 }
 
 pub struct DealApp {
@@ -206,6 +255,9 @@ pub struct DealApp {
     pub activities: Vec<Value>,
     pub owners: Vec<Value>,
     pub history: Vec<Value>,
+    pub quotes: Vec<Value>,
+    pub company: Value,
+    pub outbox: Vec<Value>,
     pub sel: Option<Sel>,
     pub detail: Value,
     pub mine_only: bool,
@@ -251,6 +303,9 @@ impl DealApp {
             activities: Vec::new(),
             owners: Vec::new(),
             history: Vec::new(),
+            quotes: Vec::new(),
+            company: Value::Null,
+            outbox: Vec::new(),
             sel: None,
             detail: Value::Null,
             mine_only: false,
@@ -331,6 +386,7 @@ impl DealApp {
             Sel::Lead(id) => ("deal_lead_show", id),
             Sel::Contact(id) => ("deal_contact_show", id),
             Sel::Org(id) => ("deal_org_show", id),
+            Sel::Quote(id) => ("deal_quote_show", id),
         };
         match self.read(tool, json!({ "id": id })) {
             Ok(v) => self.detail = v,
@@ -430,6 +486,9 @@ impl SuiteApp for DealApp {
         self.orgs = arr(self.read("deal_org_list", json!({}))?);
         self.activities = arr(self.read("deal_activity_list", json!({ "include_done": false }))?);
         self.owners = arr(self.read("deal_owner_list", json!({}))?);
+        self.quotes = arr(self.read("deal_quote_list", json!({}))?);
+        self.company = self.read("deal_company_show", json!({}))?;
+        self.outbox = arr(self.read("deal_outbox_list", json!({ "limit": 50 }))?);
         self.catch_up_events();
         let since = (self.last_event - 100).max(0);
         self.history = arr(self.read("deal_history", json!({ "since": since, "limit": 100 }))?);
@@ -448,6 +507,7 @@ impl SuiteApp for DealApp {
             NavEntry::new("\u{2605}", f.t("Meine Arbeit", "My work")).view(V_MY),
             NavEntry::new("\u{2630}", f.t("Deals", "Deals")).view(V_DEALS),
             NavEntry::new("\u{2709}", f.t("Leads", "Leads")).view(V_LEADS),
+            NavEntry::new("\u{2696}", f.t("Angebote", "Quotes")).view(V_QUOTES),
             NavEntry::new("\u{263a}", f.t("Kontakte", "Contacts"))
                 .group(f.t("Kontakte", "People"))
                 .view(V_CONTACTS),
@@ -463,7 +523,7 @@ impl SuiteApp for DealApp {
                 .badge(new_leads, Tone::Info);
         }
         if overdue > 0 {
-            v[6] = NavEntry::new("\u{2713}", f.t("Aktivit\u{e4}ten", "Activities"))
+            v[7] = NavEntry::new("\u{2713}", f.t("Aktivit\u{e4}ten", "Activities"))
                 .group(f.t("Planung", "Planning"))
                 .view(V_ACTIVITIES)
                 .badge(overdue, Tone::Warn);
@@ -486,6 +546,7 @@ impl SuiteApp for DealApp {
             V_CONTACTS => views::lists::contacts(ui, self, f),
             V_ORGS => views::lists::orgs(ui, self, f),
             V_ACTIVITIES => views::activities::agenda(ui, self, f),
+            V_QUOTES => views::quotes::page(ui, self, f),
             _ => views::settings::show(ui, self, f),
         }
     }
@@ -503,7 +564,29 @@ impl SuiteApp for DealApp {
     }
 
     fn wiring(&self) -> Wiring {
-        (Vec::new(), Vec::new())
+        (
+            vec![
+                ("form.submitted", "formcraft web form becomes a lead"),
+                ("renewal.due", "gaincraft renewal becomes a deal"),
+                ("expansion.requested", "gaincraft expansion becomes a deal"),
+            ],
+            vec![
+                ("deal.won", "won deal to gaincraft (customer account)"),
+                (
+                    "quote.accepted",
+                    "accepted quote to billcraft (invoice draft)",
+                ),
+                (
+                    "contract.requested",
+                    "contract draft request to contractcraft",
+                ),
+                ("task.requested", "deal task to taskcraft (per pipeline)"),
+            ],
+        )
+    }
+
+    fn drain_tool(&self) -> Option<&'static str> {
+        Some("deal_inbox_drain")
     }
 
     fn status_info(&self) -> String {
@@ -517,6 +600,17 @@ impl SuiteApp for DealApp {
     fn select(&mut self, key: &str) {
         if let Some(id) = key.strip_prefix("D-").and_then(|s| s.parse().ok()) {
             self.select_record(Sel::Deal(id));
+        } else if key.starts_with("Q-") {
+            // A quote number opens its newest revision.
+            let id = self
+                .quotes
+                .iter()
+                .filter(|q| q["number"] == key)
+                .filter_map(|q| q["id"].as_i64())
+                .max();
+            if let Some(id) = id {
+                self.select_record(Sel::Quote(id));
+            }
         }
     }
 
@@ -561,6 +655,22 @@ impl SuiteApp for DealApp {
                     json!({}),
                 )
                 .enabled(self.is_empty_db()),
+                Item::sep(),
+                Item::run(
+                    f.t("Posteingang pr\u{fc}fen", "Check inbox"),
+                    "deal_inbox_drain",
+                    json!({}),
+                ),
+                Item::form(
+                    f.t("E-Mails protokollieren", "Log e-mails"),
+                    "deal_mail_ingest",
+                    &[],
+                ),
+                Item::form(
+                    f.t("Firmendaten", "Company details"),
+                    "deal_company_set",
+                    &[],
+                ),
                 Item::sep(),
                 Item::form(
                     f.t("DSGVO-Auskunft", "GDPR export"),

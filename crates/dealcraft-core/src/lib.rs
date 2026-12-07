@@ -366,6 +366,8 @@ fn deal_show(ctx: &Ctx, id: i64) -> R<Value> {
         "stage_history": c.deal_history(id).map_err(err)?,
         "activities": acts,
         "next_activity": next,
+        "quotes": c.quote_list(Some(id), today).map_err(err)?,
+        "mail": c.mail_list(None, Some(id)).map_err(err)?,
     }))
 }
 

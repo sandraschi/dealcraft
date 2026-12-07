@@ -183,6 +183,62 @@ enum Cmd {
     },
     /// Fill an empty database with DEMO data.
     DemoSeed,
+    /// List quotes (of one deal).
+    Quotes {
+        #[arg(long)]
+        deal: Option<i64>,
+    },
+    /// One quote with lines and totals.
+    Quote { id: i64 },
+    /// New draft quote for a deal (valid 30 days unless --valid-until).
+    QuoteAdd {
+        deal: i64,
+        /// DD.MM.YYYY
+        #[arg(long)]
+        valid_until: Option<String>,
+    },
+    /// Add a line to a draft quote.
+    QuoteLine {
+        id: i64,
+        #[arg(long)]
+        version: i64,
+        description: String,
+        /// e.g. 2 or 1,5 (default 1)
+        #[arg(long)]
+        qty: Option<String>,
+        /// Net unit price, DE amount
+        #[arg(long)]
+        price: String,
+        /// VAT percent: 0, 10, 13 or 20 (default 20)
+        #[arg(long)]
+        vat: Option<i64>,
+    },
+    /// Mark a draft quote sent.
+    QuoteSend {
+        id: i64,
+        #[arg(long)]
+        version: i64,
+    },
+    /// Customer accepted the quote (hands it to billcraft when the bus is on).
+    QuoteAccept {
+        id: i64,
+        #[arg(long)]
+        version: i64,
+    },
+    /// Write the quote as PDF (needs Typst) or, with --typ, Typst source only.
+    QuotePdf {
+        id: i64,
+        #[arg(long)]
+        out: String,
+        #[arg(long)]
+        typ: bool,
+    },
+    /// Log e-mails: an .eml file, a folder of .eml files or a maildir.
+    MailIngest { path: String },
+    /// Apply waiting craft-bus events (web forms, renewals, expansions).
+    Inbox,
+    /// Hand-overs sent to other crafts and their state.
+    Outbox,
     /// Call any tool with JSON arguments.
     Call {
         tool: String,
@@ -337,6 +393,46 @@ fn to_tool(cmd: Cmd) -> Result<(String, Value), String> {
         Cmd::Contacts { org } => t("deal_contact_list", args(&[("org_id", json!(org))])),
         Cmd::History { since } => t("deal_history", json!({ "since": since })),
         Cmd::DemoSeed => t("deal_demo_seed", json!({})),
+        Cmd::Quotes { deal } => t("deal_quote_list", args(&[("deal_id", json!(deal))])),
+        Cmd::Quote { id } => t("deal_quote_show", json!({ "id": id })),
+        Cmd::QuoteAdd { deal, valid_until } => t(
+            "deal_quote_create",
+            args(&[
+                ("deal_id", json!(deal)),
+                ("valid_until", json!(valid_until)),
+            ]),
+        ),
+        Cmd::QuoteLine {
+            id,
+            version,
+            description,
+            qty,
+            price,
+            vat,
+        } => t(
+            "deal_quote_line_add",
+            args(&[
+                ("id", json!(id)),
+                ("version", json!(version)),
+                ("description", json!(description)),
+                ("qty", json!(qty)),
+                ("unit_price", json!(price)),
+                ("vat", json!(vat)),
+            ]),
+        ),
+        Cmd::QuoteSend { id, version } => {
+            t("deal_quote_send", json!({ "id": id, "version": version }))
+        }
+        Cmd::QuoteAccept { id, version } => {
+            t("deal_quote_accept", json!({ "id": id, "version": version }))
+        }
+        Cmd::QuotePdf { id, out, typ } => t(
+            "deal_quote_render",
+            json!({ "id": id, "out_dir": out, "format": if typ { "typ" } else { "pdf" } }),
+        ),
+        Cmd::MailIngest { path } => t("deal_mail_ingest", json!({ "path": path })),
+        Cmd::Inbox => t("deal_inbox_drain", json!({})),
+        Cmd::Outbox => t("deal_outbox_list", json!({})),
         Cmd::Call { tool, args } => {
             let v: Value =
                 serde_json::from_str(&args).map_err(|e| format!("--args is not JSON: {e}"))?;

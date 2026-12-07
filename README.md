@@ -43,13 +43,21 @@ integration are planned (see [docs/PRD.md](docs/PRD.md)). Synthetic demo data on
 - **Team host:** `dealcraft serve` runs a craft-host server (port 14135) that owns the
   database; teammates use `--server`. Roles owner / member / viewer, per-user tokens,
   "changed by X" instead of silently overwriting someone's edit.
+- **Quotes:** lines with Austrian VAT (0, 10, 13, 20 %), discount, validity, numbers
+  `Q-2026-001`, revisions; sent / accepted / rejected / expired; PDF through the Typst CLI.
+- **Mail logging:** point it at `.eml` files, a folder or a maildir; messages are matched to
+  contacts by address and logged on their open deal. Drafts (`.eml`) to a contact or with a quote
+  attached open in your mail program for you to send.
+- **Craft bus:** a won deal goes to gaincraft, an accepted quote to billcraft, a contract request
+  to contractcraft, deal tasks to taskcraft (per pipeline); formcraft web forms arrive as leads,
+  gaincraft renewals and expansions as deals. `DEALCRAFT_BUS=off` turns it off.
 - **Never sends anything.** No mail, no messages, no tracking of who opened what.
 
 ## The window
 
 `dealcraft-app` is the desktop window in the Pipedrive / Zoho layout: **Pipeline** board (drag
 deals between stages, EUR totals and weighted values per stage, "No next step" badges),
-**My work**, **Deals**, **Leads**, **Contacts**, **Organizations** (tables with a detail panel
+**My work**, **Deals**, **Leads**, **Quotes**, **Contacts**, **Organizations** (tables with a detail panel
 for every record: edit, won / lost / reopen, convert, GDPR export / erase), **Activities**
 (overdue / today / next 7 days, tick to finish) and **Settings** (team, pipelines and stages,
 hand-over, GDPR, history). Ctrl+K opens every tool as a form, Ctrl+wheel zooms, light and dark,
@@ -60,6 +68,8 @@ banner when the host is not reachable.
 ```powershell
 cargo run --release -p dealcraft-app -- --demo     # window with DEMO data
 ```
+
+![Quotes page with a quote's lines and totals](docs/screenshot-quotes.png)
 
 ## Quick start
 
