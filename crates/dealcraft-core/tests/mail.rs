@@ -11,6 +11,7 @@ fn ctx() -> Ctx {
         crm: Crm::open_memory().unwrap(),
         actor: "user:joe.mocky".into(),
         today: NaiveDate::from_ymd_opt(2026, 12, 4),
+        bus: None,
     }
 }
 

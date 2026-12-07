@@ -162,17 +162,18 @@ pub(crate) fn call(ctx: &mut Ctx, name: &str, a: &Value) -> R<Value> {
                 .quote_send(id()?, today, version()?, &actor)
                 .map_err(err)?,
         ),
-        "deal_quote_accept" | "deal_quote_reject" => to_json(
-            &ctx.crm
-                .quote_decide(
-                    id()?,
-                    name == "deal_quote_accept",
-                    today,
-                    version()?,
-                    &actor,
-                )
-                .map_err(err)?,
-        ),
+        "deal_quote_accept" | "deal_quote_reject" => {
+            let accepted = name == "deal_quote_accept";
+            let q = ctx
+                .crm
+                .quote_decide(id()?, accepted, today, version()?, &actor)
+                .map_err(err)?;
+            if accepted {
+                crate::bus::after_quote_accepted(ctx, &q)
+            } else {
+                to_json(&q)
+            }
+        }
         "deal_quote_revise" => to_json(&ctx.crm.quote_revise(id()?, today, &actor).map_err(err)?),
         "deal_quote_render" => {
             let q = ctx.crm.quote_get(id()?, today).map_err(err)?;

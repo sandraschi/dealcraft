@@ -10,6 +10,7 @@ fn ctx(actor: &str) -> Ctx {
         crm: Crm::open_memory().unwrap(),
         actor: actor.into(),
         today: NaiveDate::from_ymd_opt(2026, 12, 4),
+        bus: None,
     }
 }
 
@@ -70,6 +71,7 @@ fn read_only_tools_do_not_write() {
         ("deal_quote_show", json!({"id": quote})),
         ("deal_company_show", json!({})),
         ("deal_mail_list", json!({"contact_id": contact})),
+        ("deal_outbox_list", json!({"limit": 5})),
         ("deal_status", json!({})),
         ("deal_my_work", json!({})),
         ("deal_owner_list", json!({})),

@@ -620,6 +620,7 @@ pub fn open(db: &Path) -> Result<DealApp, String> {
                     crm,
                     actor,
                     today: None,
+                    bus: dealcraft_core::default_bus(),
                 },
                 db.display().to_string(),
             )

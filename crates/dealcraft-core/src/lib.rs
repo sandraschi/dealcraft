@@ -2,6 +2,7 @@
 //! MCP server, the team host and (later) the window.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+mod bus;
 mod demo;
 pub mod host;
 mod mail;
@@ -9,6 +10,8 @@ pub mod quote_doc;
 mod quote_tools;
 mod tools;
 
+pub use bus::default_bus;
+pub use craft_biz::bus::Bus;
 pub use demo::demo_seed;
 pub use host::{default_db, team_token, DealHost};
 pub use tools::{is_known, is_read_only, tools, ToolDef, CATALOG};
@@ -32,6 +35,8 @@ pub struct Ctx {
     pub actor: String,
     /// Fixed "today" for tests; None = the local date.
     pub today: Option<NaiveDate>,
+    /// The craft bus; None = off (hand-overs report "off").
+    pub bus: Option<Bus>,
 }
 
 impl Ctx {
@@ -408,6 +413,10 @@ pub fn call_tool(ctx: &mut Ctx, name: &str, a: &Value) -> R<Value> {
     let today = ctx.today();
     match name.as_str() {
         n if n.starts_with("deal_mail_") || n == "deal_quote_mail_draft" => mail::call(ctx, n, a),
+        "deal_contract_request"
+        | "deal_inbox_drain"
+        | "deal_outbox_list"
+        | "deal_pipeline_send_tasks" => bus::call(ctx, &name, a),
         n if n.starts_with("deal_quote_") || n.starts_with("deal_company_") => {
             quote_tools::call(ctx, n, a)
         }
@@ -711,11 +720,11 @@ pub fn call_tool(ctx: &mut Ctx, name: &str, a: &Value) -> R<Value> {
         ),
         "deal_win" => {
             let on = opt_date(a, "on")?.unwrap_or(today);
-            to_json(
-                &ctx.crm
-                    .deal_win(req_i64(a, "id")?, req_i64(a, "version")?, on, &actor)
-                    .map_err(err)?,
-            )
+            let d = ctx
+                .crm
+                .deal_win(req_i64(a, "id")?, req_i64(a, "version")?, on, &actor)
+                .map_err(err)?;
+            bus::after_win(ctx, &d)
         }
         "deal_lose" => {
             let on = opt_date(a, "on")?.unwrap_or(today);
@@ -766,7 +775,8 @@ pub fn call_tool(ctx: &mut Ctx, name: &str, a: &Value) -> R<Value> {
                 lead_id: opt_i64(a, "lead_id")?,
                 notes: opt_str(a, "notes").unwrap_or_default(),
             };
-            to_json(&ctx.crm.activity_add(&n, &actor).map_err(err)?)
+            let act = ctx.crm.activity_add(&n, &actor).map_err(err)?;
+            bus::after_activity(ctx, &act)
         }
         "deal_activity_update" => {
             let p = ActivityPatch {

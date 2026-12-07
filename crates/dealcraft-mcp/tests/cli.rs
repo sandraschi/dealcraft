@@ -5,7 +5,10 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 fn bin() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_dealcraft"))
+    // Never write test events into the real craft bus.
+    let mut c = Command::new(env!("CARGO_BIN_EXE_dealcraft"));
+    c.env("DEALCRAFT_BUS", "off");
+    c
 }
 
 fn run_json(db: &std::path::Path, args: &[&str]) -> Value {

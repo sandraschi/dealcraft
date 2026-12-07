@@ -25,6 +25,7 @@ impl Team {
                 crm: Crm::open(&db).unwrap(),
                 actor: "system".into(),
                 today: None,
+                bus: None,
             },
         };
         let handle = serve(

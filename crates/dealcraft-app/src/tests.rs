@@ -11,6 +11,7 @@ pub(crate) fn app(demo: bool) -> DealApp {
         crm: dealcraft_store::Crm::open_memory().unwrap(),
         actor: "user:joe.mocky".into(),
         today: chrono::NaiveDate::from_ymd_opt(2026, 12, 4),
+        bus: None,
     };
     let mut a = DealApp::local(ctx, ":memory:".into());
     if demo {
@@ -194,6 +195,7 @@ fn stale_move_names_other_person() {
             crm,
             actor: "user:joe.mocky".into(),
             today: None,
+            bus: None,
         },
         "t".into(),
     );
@@ -206,6 +208,7 @@ fn stale_move_names_other_person() {
         crm: dealcraft_store::Crm::open(&db).unwrap(),
         actor: "user:alice".into(),
         today: None,
+        bus: None,
     };
     dealcraft_core::call_tool(&mut other, "deal_move", &json!({ "id": cards[0].id.parse::<i64>().unwrap(), "version": 1, "stage_id": cols[2].id.parse::<i64>().unwrap() })).unwrap();
     let Action::Run { tool, args, .. } = a.board_action(&moved(&cards[0].id, &cols[3].id)).unwrap()
@@ -477,6 +480,7 @@ fn team() -> Team {
             crm: dealcraft_store::Crm::open(&dir.path().join("deal.db")).unwrap(),
             actor: "system".into(),
             today: None,
+            bus: None,
         },
     };
     let handle = craft_host::serve(

@@ -64,3 +64,7 @@ is out of date. Every tool is also a CLI verb (`dealcraft --help`). Dotted names
 | `deal_mail_list` | Logged e-mails, newest first, of a contact or deal. | - | `contact_id`, `deal_id` |
 | `deal_mail_draft` | Write an .eml draft to a contact into out_dir (opens as an unsent draft in Outlook; never sent by dealcraft). | `contact_id`, `subject`, `body`, `out_dir` | `attach` |
 | `deal_quote_mail_draft` | Write an .eml draft offering a quote to the deal's contact. Attaches <number>-r<rev>.pdf from out_dir when present, or the attach file. | `id`, `out_dir` | `attach` |
+| `deal_contract_request` | Ask contractcraft for a contract draft for an open or won deal (over the craft bus); logs a note on the deal. | `id` | `quote_id`, `term_months` |
+| `deal_inbox_drain` | Apply waiting craft-bus events: formcraft web forms become leads, gaincraft renewals and expansions become deals. Each event is applied once. | - | - |
+| `deal_outbox_list` | Hand-overs dealcraft sent (deal.won, quote.accepted, contract.requested, task.requested) with their state at the target: pending, done or failed with the reason. | - | `limit` |
+| `deal_pipeline_send_tasks` | Turn on or off handing task activities of this pipeline's deals to taskcraft. | `id`, `on` | - |

@@ -523,6 +523,7 @@ fn serve_cmd(
             crm,
             actor: "system".into(),
             today: None,
+            bus: dealcraft_core::default_bus(),
         },
     };
     match craft_host::serve(
@@ -621,6 +622,7 @@ fn main() -> ExitCode {
         crm,
         actor,
         today: None,
+        bus: dealcraft_core::default_bus(),
     };
     if is_mcp {
         eprintln!("[dealcraft] db {}", db_path.display());

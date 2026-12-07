@@ -51,6 +51,7 @@ impl DealHost {
                 crm: Crm::open_memory().map_err(|e| e.to_string())?,
                 actor: "system".into(),
                 today: None,
+                bus: None,
             },
         })
     }
