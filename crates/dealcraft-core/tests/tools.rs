@@ -61,8 +61,14 @@ fn read_only_tools_do_not_write() {
     let lead = ok(&mut c, "deal_lead_list", json!({}))[0]["id"]
         .as_i64()
         .unwrap();
+    let quote = ok(&mut c, "deal_quote_create", json!({"deal_id": deal}))["id"]
+        .as_i64()
+        .unwrap();
     let before = c.crm.last_event_id().unwrap();
     let calls: Vec<(&str, Value)> = vec![
+        ("deal_quote_list", json!({"deal_id": deal})),
+        ("deal_quote_show", json!({"id": quote})),
+        ("deal_company_show", json!({})),
         ("deal_status", json!({})),
         ("deal_my_work", json!({})),
         ("deal_owner_list", json!({})),

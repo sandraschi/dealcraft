@@ -4,6 +4,8 @@
 
 mod demo;
 pub mod host;
+pub mod quote_doc;
+mod quote_tools;
 mod tools;
 
 pub use demo::demo_seed;
@@ -166,6 +168,40 @@ fn patch_date(a: &Value, k: &str) -> R<Option<Option<NaiveDate>>> {
         Some(None) => Ok(Some(None)),
         Some(Some(s)) => parse_date(&s).map(|d| Some(Some(d))),
     }
+}
+
+/// DE decimal ("1.000", "1,5") scaled by 10^places: parse_decimal("1,5", 3)
+/// = 1500. More decimals than `places`, signs and junk are refused.
+pub fn parse_decimal(s: &str, places: u32) -> R<i64> {
+    let t = s.trim();
+    let (whole, frac) = t.split_once(',').unwrap_or((t, ""));
+    let whole: String = whole.chars().filter(|c| *c != '.').collect();
+    let bad = || format!("number {s:?}: use digits like 1.000 or 1,5");
+    if whole.is_empty()
+        || !whole.chars().all(|c| c.is_ascii_digit())
+        || !frac.chars().all(|c| c.is_ascii_digit())
+        || whole.len() > 12
+    {
+        return Err(bad());
+    }
+    if frac.len() > places as usize {
+        return Err(format!("number {s:?}: at most {places} decimals"));
+    }
+    let scale = 10_i64.pow(places);
+    let w: i64 = whole.parse().map_err(|_| bad())?;
+    let f: i64 = if frac.is_empty() {
+        0
+    } else {
+        format!("{frac:0<width$}", width = places as usize)
+            .parse()
+            .map_err(|_| bad())?
+    };
+    Ok(w * scale + f)
+}
+
+/// Quantity in thousandths: "1,5" -> 1500.
+pub fn parse_qty(s: &str) -> R<i64> {
+    parse_decimal(s, 3)
 }
 
 /// DE money string ("12.500,00", "99") -> cents. Negative refused.
@@ -370,6 +406,9 @@ pub fn call_tool(ctx: &mut Ctx, name: &str, a: &Value) -> R<Value> {
     let actor = ctx.actor.clone();
     let today = ctx.today();
     match name.as_str() {
+        n if n.starts_with("deal_quote_") || n.starts_with("deal_company_") => {
+            quote_tools::call(ctx, n, a)
+        }
         "deal_status" => status(ctx),
         "deal_my_work" => my_work(ctx, a),
         "deal_owner_list" => to_json(&ctx.crm.owner_list().map_err(err)?),

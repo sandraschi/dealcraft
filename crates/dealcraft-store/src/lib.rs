@@ -197,6 +197,53 @@ impl Crm {
             .map_err(CrmError::from)
     }
 
+    /// A setting (`company.name` etc.); None when unset.
+    pub fn setting_get(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT value FROM meta WHERE key = ?1",
+                [format!("setting.{key}")],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Set (or with None clear) a setting. Keys: a-z, 0-9, '.', '_'.
+    pub fn setting_set(&mut self, key: &str, value: Option<&str>, actor: &str) -> Result<()> {
+        if key.is_empty()
+            || key.len() > 64
+            || !key
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.' || c == '_')
+        {
+            return invalid(format!("setting key {key:?}"));
+        }
+        let value = value.map(str::trim).filter(|v| !v.is_empty());
+        if value.is_some_and(|v| v.chars().count() > 2000) {
+            return invalid("setting value: at most 2000 characters");
+        }
+        let k = format!("setting.{key}");
+        let tx = self.conn.savepoint()?;
+        match value {
+            Some(v) => tx.execute(
+                "INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                params![k, v],
+            )?,
+            None => tx.execute("DELETE FROM meta WHERE key = ?1", [&k])?,
+        };
+        record(
+            &tx,
+            actor,
+            "setting.changed",
+            "setting",
+            None,
+            serde_json::json!({ "key": key }),
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Highest event id (0 when empty).
     pub fn last_event_id(&self) -> Result<i64> {
         Ok(self

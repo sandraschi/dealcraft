@@ -47,3 +47,16 @@ is out of date. Every tool is also a CLI verb (`dealcraft --help`). Dotted names
 | `deal_gdpr_erase` | GDPR Art. 17: erase a contact or lead, their own activities, and their traces in the history. Deals stay with the link cleared. Needs confirm=true. | `confirm` | `contact`, `lead` |
 | `deal_history` | History (change feed) after an event id. | - | `limit`, `since` |
 | `deal_demo_seed` | Fill an empty database with DEMO data (mock names, .example domains). | - | - |
+| `deal_quote_list` | Quotes (all or of one deal) with lines and totals; status draft, sent, accepted, rejected, expired (sent and past validity) or superseded. | - | `deal_id` |
+| `deal_quote_show` | One quote with lines, totals per VAT rate, customer and deal title. | `id` | - |
+| `deal_quote_create` | New draft quote for a deal, numbered Q-<year>-<NNN>. Valid 30 days unless valid_until is given. | `deal_id` | `valid_until` |
+| `deal_quote_line_add` | Add a line to a draft quote. | `id`, `version`, `description`, `unit_price` | `qty`, `vat` |
+| `deal_quote_line_remove` | Remove a line from a draft quote. | `id`, `version`, `line_id` | - |
+| `deal_quote_update` | Change discount, validity or notes of a draft quote. null clears valid_until. | `id`, `version` | `discount_pct`, `notes`, `valid_until` |
+| `deal_quote_send` | Mark a draft quote sent (needs a line and a valid-until date not in the past). Nothing is mailed; use deal_quote_mail_draft for an .eml. | `id`, `version` | - |
+| `deal_quote_accept` | Customer accepted a sent quote (refused once expired). Hands it to billcraft for an invoice draft when the bus is on. | `id`, `version` | - |
+| `deal_quote_reject` | Customer rejected a sent quote. | `id`, `version` | - |
+| `deal_quote_revise` | New draft revision of a sent, rejected or expired quote (same number); the old one is superseded. | `id` | - |
+| `deal_quote_render` | Write the quote as Typst source and (default) PDF into out_dir. PDF needs the Typst CLI (DEALCRAFT_TYPST or typst on PATH). | `id`, `out_dir` | `format` |
+| `deal_company_show` | Your company as printed on quotes: name, address, VAT id. | - | - |
+| `deal_company_set` | Set your company name, address (multi-line) and VAT id for quotes. null clears. | - | `address`, `name`, `vat_id` |

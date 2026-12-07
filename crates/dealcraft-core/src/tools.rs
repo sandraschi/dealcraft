@@ -79,7 +79,22 @@ pub const CATALOG: &[ToolDef] = &[
     ToolDef { name: "deal_gdpr_erase", read_only: false, description: "GDPR Art. 17: erase a contact or lead, their own activities, and their traces in the history. Deals stay with the link cleared. Needs confirm=true.", args: &[("contact", "integer", false, "Contact id."), ("lead", "integer", false, "Lead id."), ("confirm", "boolean", true, "Must be true.")] },
     ToolDef { name: "deal_history", read_only: true, description: "History (change feed) after an event id.", args: &[("since", "integer", false, "Event id (default 0)."), ("limit", "integer", false, "Max rows (default 100, at most 500).")] },
     ToolDef { name: "deal_demo_seed", read_only: false, description: "Fill an empty database with DEMO data (mock names, .example domains).", args: &[] },
+    ToolDef { name: "deal_quote_list", read_only: true, description: "Quotes (all or of one deal) with lines and totals; status draft, sent, accepted, rejected, expired (sent and past validity) or superseded.", args: &[(QUOTE_DEAL.0, QUOTE_DEAL.1, false, QUOTE_DEAL.3)] },
+    ToolDef { name: "deal_quote_show", read_only: true, description: "One quote with lines, totals per VAT rate, customer and deal title.", args: &[ID] },
+    ToolDef { name: "deal_quote_create", read_only: false, description: "New draft quote for a deal, numbered Q-<year>-<NNN>. Valid 30 days unless valid_until is given.", args: &[QUOTE_DEAL, ("valid_until", "string", false, "Valid-until date.")] },
+    ToolDef { name: "deal_quote_line_add", read_only: false, description: "Add a line to a draft quote.", args: &[ID, VERSION, ("description", "string", true, "What is offered (max 500 chars)."), ("qty", "string", false, "Quantity, e.g. 2 or 1,5 (default 1)."), ("unit_price", "string", true, "Net unit price, e.g. 1.200,00."), ("vat", "integer", false, "VAT percent: 0, 10, 13 or 20 (default 20).")] },
+    ToolDef { name: "deal_quote_line_remove", read_only: false, description: "Remove a line from a draft quote.", args: &[ID, VERSION, ("line_id", "integer", true, "Line id.")] },
+    ToolDef { name: "deal_quote_update", read_only: false, description: "Change discount, validity or notes of a draft quote. null clears valid_until.", args: &[ID, VERSION, ("discount_pct", "string", false, "Discount percent on the net, e.g. 5 or 2,5."), ("valid_until", "string", false, "Date or null."), NOTES] },
+    ToolDef { name: "deal_quote_send", read_only: false, description: "Mark a draft quote sent (needs a line and a valid-until date not in the past). Nothing is mailed; use deal_quote_mail_draft for an .eml.", args: &[ID, VERSION] },
+    ToolDef { name: "deal_quote_accept", read_only: false, description: "Customer accepted a sent quote (refused once expired). Hands it to billcraft for an invoice draft when the bus is on.", args: &[ID, VERSION] },
+    ToolDef { name: "deal_quote_reject", read_only: false, description: "Customer rejected a sent quote.", args: &[ID, VERSION] },
+    ToolDef { name: "deal_quote_revise", read_only: false, description: "New draft revision of a sent, rejected or expired quote (same number); the old one is superseded.", args: &[ID] },
+    ToolDef { name: "deal_quote_render", read_only: false, description: "Write the quote as Typst source and (default) PDF into out_dir. PDF needs the Typst CLI (DEALCRAFT_TYPST or typst on PATH).", args: &[ID, ("out_dir", "string", true, "Folder to write into (created if missing)."), ("format", "string", false, "pdf (default) or typ.")] },
+    ToolDef { name: "deal_company_show", read_only: true, description: "Your company as printed on quotes: name, address, VAT id.", args: &[] },
+    ToolDef { name: "deal_company_set", read_only: false, description: "Set your company name, address (multi-line) and VAT id for quotes. null clears.", args: &[("name", "string", false, "Company name."), ("address", "string", false, "Address lines."), ("vat_id", "string", false, "UID, e.g. ATU12345678.")] },
 ];
+
+const QUOTE_DEAL: Arg = ("deal_id", "integer", true, "Deal id.");
 
 pub fn tools() -> Vec<Value> {
     CATALOG
