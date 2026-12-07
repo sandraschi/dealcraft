@@ -22,6 +22,8 @@ pub struct Pipeline {
     pub id: i64,
     pub name: String,
     pub stages: Vec<Stage>,
+    /// Task activities on its deals are handed to taskcraft.
+    pub send_tasks: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -295,18 +297,41 @@ impl Crm {
     }
 
     pub fn pipeline_get(&self, id: i64) -> Result<Pipeline> {
-        let name: String = self
+        let (name, send_tasks): (String, bool) = self
             .conn
-            .query_row("SELECT name FROM pipelines WHERE id = ?1", [id], |r| {
-                r.get(0)
-            })
+            .query_row(
+                "SELECT name, send_tasks FROM pipelines WHERE id = ?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()?
             .ok_or_else(|| CrmError::NotFound(format!("pipeline {id}")))?;
         Ok(Pipeline {
             id,
             name,
             stages: self.stages_of(id)?,
+            send_tasks,
         })
+    }
+
+    /// Hand task activities of this pipeline's deals to taskcraft (or stop).
+    pub fn pipeline_set_send_tasks(&mut self, id: i64, on: bool, actor: &str) -> Result<Pipeline> {
+        self.pipeline_get(id)?;
+        let tx = self.conn.savepoint()?;
+        tx.execute(
+            "UPDATE pipelines SET send_tasks = ?1 WHERE id = ?2",
+            params![on, id],
+        )?;
+        record(
+            &tx,
+            actor,
+            "pipeline.send_tasks",
+            "pipeline",
+            Some(id),
+            json!({ "on": on }),
+        )?;
+        tx.commit()?;
+        self.pipeline_get(id)
     }
 
     fn stages_of(&self, pipeline_id: i64) -> Result<Vec<Stage>> {

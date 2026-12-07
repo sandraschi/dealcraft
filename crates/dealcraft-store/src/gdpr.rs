@@ -63,6 +63,7 @@ impl Crm {
             "organization": org,
             "deals": deals,
             "activities": acts,
+            "mail": self.mail_list(Some(id), None)?,
             "history": history,
         }))
     }
@@ -94,6 +95,13 @@ impl Crm {
         needles.extend(p.email.clone());
         let events = matching_events(self, "contact", id, &needles)?;
         let sp = self.conn.savepoint()?;
+        // Mail rows carry addresses: drop every row of this contact or
+        // naming its address (before activities, which they point at).
+        let mail_deleted = sp.execute(
+            "DELETE FROM mail_log WHERE contact_id = ?1
+             OR (?2 IS NOT NULL AND (from_addr = ?2 OR instr(to_addrs, ?2) > 0))",
+            params![id, p.email],
+        )?;
         let activities_deleted = sp.execute(
             "DELETE FROM activities WHERE contact_id = ?1 AND deal_id IS NULL AND org_id IS NULL AND lead_id IS NULL",
             [id],
@@ -121,6 +129,7 @@ impl Crm {
             "activities_deleted": activities_deleted,
             "deals_unlinked": deals_unlinked,
             "leads_scrubbed": leads_scrubbed,
+            "mail_deleted": mail_deleted,
             "history_scrubbed": history_scrubbed,
         }))
     }

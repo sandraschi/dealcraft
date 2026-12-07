@@ -12,9 +12,12 @@
 mod activities;
 mod gdpr;
 mod leads;
+mod mail;
 mod migrate;
 mod people;
 mod quotes;
+
+pub use mail::{MailIn, MailLogged, MailRow};
 
 pub use quotes::{
     quote_totals, NewQuoteLine, Quote, QuoteLine, QuoteStatus, QuoteTotals, VAT_RATES,
