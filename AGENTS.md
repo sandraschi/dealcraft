@@ -10,6 +10,7 @@ then `docs/PRD.md` here. Build plans: `docs/superpowers/plans/`.
 - `crates/dealcraft-store` (L1): SQLite WAL store. Owners, organizations, contacts, leads, pipelines, stages, deals, stage history, activities, events. Migration runner in `migrate.rs`; `schema.rs` is v1 and is never edited after release.
 - `crates/dealcraft-core` (L1): tool catalog with read-only flags, `call_tool`, `DealHost` (craft-host adapter), demo seed.
 - `crates/dealcraft-mcp` (L2): `dealcraft` binary. CLI verbs map onto the same tool calls as MCP; `serve` runs the team host, `--server` makes every verb go through it.
+- `crates/dealcraft-app` (L3): `dealcraft-app` window on `craft-biz-ui::app::Shell`. Reads and writes only through a `CommandSink` (local `DealHost` or `RemoteSink` with `DEALCRAFT_SERVER`); every click becomes an `Action` built by a tested `DealApp` method. `COVERAGE` maps every tool to its place (test). High contrast: craft-biz-ui theme tokens only, no custom greys; Ctrl+wheel zoom comes from the shell.
 - Shared kernel: `../craft-biz` (money, MCP loop, confinement) and `../craft-biz/crates/craft-host` (team host). Path dependencies are relative; never hardcode machine paths (no drive letters, no `D:\Dev\repos`) in code or shipped docs.
 
 ## Invariants (never weaken)

@@ -11,9 +11,11 @@ craft-host server. Part of the back-office craft suite; replaces Zoho CRM, Piped
 HubSpot Sales for the small case. After the sale, gaincraft (customer success),
 contractcraft and billcraft take over (hand-over over the craft bus is planned, not built).
 
-Status: **v0.1.0, data + CLI + MCP + team host, tested.** There is no window yet; quotes,
-mail logging, the hand-over to the other crafts, forecast and reports, importers and the
-SMBCraft integration are planned (see [docs/PRD.md](docs/PRD.md)). Synthetic demo data only.
+![DealCraft pipeline board (demo data)](docs/screenshot.png)
+
+Status: **v0.1.0, data + CLI + MCP + team host + desktop window, tested.** Quotes, mail
+logging, the hand-over to the other crafts, forecast and reports, importers and the SMBCraft
+integration are planned (see [docs/PRD.md](docs/PRD.md)). Synthetic demo data only.
 
 - How to use it day to day: [HELP.md](HELP.md)
 - What it is for and where it stops: [docs/PRD.md](docs/PRD.md)
@@ -42,6 +44,22 @@ SMBCraft integration are planned (see [docs/PRD.md](docs/PRD.md)). Synthetic dem
   database; teammates use `--server`. Roles owner / member / viewer, per-user tokens,
   "changed by X" instead of silently overwriting someone's edit.
 - **Never sends anything.** No mail, no messages, no tracking of who opened what.
+
+## The window
+
+`dealcraft-app` is the desktop window in the Pipedrive / Zoho layout: **Pipeline** board (drag
+deals between stages, EUR totals and weighted values per stage, "No next step" badges),
+**My work**, **Deals**, **Leads**, **Contacts**, **Organizations** (tables with a detail panel
+for every record: edit, won / lost / reopen, convert, GDPR export / erase), **Activities**
+(overdue / today / next 7 days, tick to finish) and **Settings** (team, pipelines and stages,
+hand-over, GDPR, history). Ctrl+K opens every tool as a form, Ctrl+wheel zooms, light and dark,
+English and German. With `DEALCRAFT_SERVER=http://<host>:14135` it works on the team host
+instead of the local file, refreshes when teammates change something and turns read-only with a
+banner when the host is not reachable.
+
+```powershell
+cargo run --release -p dealcraft-app -- --demo     # window with DEMO data
+```
 
 ## Quick start
 

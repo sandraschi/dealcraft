@@ -45,6 +45,11 @@ the small case. Design: `mcp-central-docs/projects/craft-fleet-expansion/specs/2
 - CLI (curated verbs plus `call` for all 42 tools) and MCP stdio server; DEMO seed.
 - Team mode on craft-host: `serve` (port 14135), `login`, `--server`; roles, tokens, conflicts,
   long-poll change feed, backups, audit export.
+- Desktop window `dealcraft-app` on the suite frame: pipeline board with drag to move, my work,
+  deals / leads / contacts / organizations with detail panels, activities agenda, settings;
+  every tool reachable (coverage test), menu bar and Help suite, light / dark, EN / DE, Ctrl+wheel
+  zoom. Works local or on the team host (`DEALCRAFT_SERVER`) with live refresh, "changed by X"
+  and a read-only offline banner.
 
 ## Boundaries
 
@@ -55,7 +60,8 @@ by itself and keeps no per-person productivity figures.
 
 ## Honest gaps (next plans)
 
-- **Window** (egui, Pipedrive / Zoho look): not built.
+- **Window:** built (v0.1.0). No undo yet; no in-window login dialog (team mode is chosen with
+  `DEALCRAFT_SERVER` before start).
 - **Quotes** with PDF, **mail logging** (`.eml` ingest, reply drafts): not built.
 - **Hand-over on won deals** to gaincraft, contractcraft, billcraft, taskcraft over the craft bus,
   and web-to-lead from formcraft: not built.

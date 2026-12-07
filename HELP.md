@@ -5,6 +5,27 @@ Everything below works the same through the CLI, the MCP tools (`docs/TOOLS.md`)
 `DD.MM.YYYY` (ISO `YYYY-MM-DD` works too). Writes need the `version` you last read: if a
 teammate changed the record in between, dealcraft refuses with "changed by X" and you reload.
 
+## The window (dealcraft-app)
+
+- **Pipeline:** one column per stage, one card per open deal. Drag a card to move the deal. The
+  pills above the board show each stage's EUR total and weighted value; deals in other
+  currencies are counted apart. "No next step" marks deals without a planned activity. `+` on a
+  column adds a deal in that stage. Several pipelines: pick one in the header.
+- **My work:** your overdue, today and next-7-days activities, your open deals and new leads.
+- **Deals, Leads, Contacts, Organizations:** tables with search (top bar). Click a row for the
+  detail panel on the right: Edit, Won, Lost, Reopen, Commit, Move, + Activity; for leads
+  Qualify, Convert to deal, Disqualify; for contacts and leads GDPR export and erase (asks first).
+- **Activities:** Overdue, Today, Next 7 days, Later. Tick the box to finish one; "Mine only"
+  hides the team's. Click the subject to open the deal, lead, contact or organization.
+- **Settings:** team (add, activate, deactivate salespeople, hand over work), pipelines and
+  stages, GDPR, demo data (empty database only), the last 100 history entries, the connection.
+- **Team host:** start the window with `DEALCRAFT_SERVER=http://<host>:14135` (token from
+  `dealcraft login` or `DEALCRAFT_TOKEN`). The status bar shows "Team host ... as <you>"; the
+  window refreshes every few seconds when teammates change something. If someone changed a
+  record after you opened it, you get "Changed by X" and the window reloads instead of
+  overwriting. When the host is not reachable a red banner says so and the window is read only.
+- Ctrl+K: every tool as a form. Ctrl+wheel: zoom. View menu: light / dark, language.
+
 ## Your morning
 
 ```powershell

@@ -2,6 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
+- Window `dealcraft-app`: pipeline board (drag to move, EUR totals and weighted per stage,
+  "No next step"), my work, deals / leads / contacts / organizations with detail panels, activities
+  agenda, settings (team, pipelines and stages, hand-over, GDPR, demo data, history); every tool
+  reachable; local or team host (`DEALCRAFT_SERVER`) with live refresh, "Changed by X" and an
+  offline read-only banner. `default_db` and `team_token` are shared by CLI and window.
+
 - Repository, workspace (store, core, mcp crates), schema v1 and migration runner.
 - Store: owners, organizations, contact people (unique domain / e-mail, automatic linking),
   pipelines with stages and probabilities, deals with stage history and EUR-only board totals,
