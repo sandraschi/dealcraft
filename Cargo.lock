@@ -392,6 +392,7 @@ dependencies = [
  "craft-biz",
  "craft-host",
  "dealcraft-store",
+ "serde",
  "serde_json",
  "tempfile",
 ]
