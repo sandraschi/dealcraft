@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 - 2026-12-12 (pre-release)
+
+Published as a GitHub pre-release: the README has no checked feature matrix yet (see
+`docs/gaps.md`). Windows binaries only.
 
 - Builds from a fresh clone (2026-12-12): craft-biz, craft-host and craft-biz-ui come from
   `github.com/sandraschi/craft-biz` at tag `v0.2.0` instead of a `../craft-biz` path.
