@@ -4,6 +4,7 @@ members = [
     "crates/dealcraft-core",
     "crates/dealcraft-mcp",
     "crates/dealcraft-app",
+    "xtask",
 ]
 resolver = "2"
 
@@ -15,8 +16,12 @@ authors = ["sandraschi fleet"]
 repository = "https://github.com/sandraschi/dealcraft"
 
 [workspace.dependencies]
-craft-biz = { path = "../craft-biz/crates/craft-biz" }
-craft-host = { path = "../craft-biz/crates/craft-host" }
+# Shared kernel, team host and UI shell, pinned to a craft-biz tag so this repo builds from a
+# fresh clone. To try an untagged craft-biz change, see "Depend on a tagged version" in the
+# craft-biz README (temporary per-app patch; do not commit the lock it produces).
+craft-biz = { git = "https://github.com/sandraschi/craft-biz", tag = "v0.2.0" }
+craft-host = { git = "https://github.com/sandraschi/craft-biz", tag = "v0.2.0" }
+craft-biz-ui = { git = "https://github.com/sandraschi/craft-biz", tag = "v0.2.0" }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 chrono = { version = "0.4", default-features = false, features = ["std", "serde", "clock"] }

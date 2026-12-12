@@ -108,4 +108,15 @@ just check; just test; just fmt-check   # clippy -D warnings, all tests, rustfmt
 just docs                               # regenerate docs/TOOLS.md
 ```
 
-dealcraft depends on `../craft-biz` (shared kernel and craft-host) by relative path.
+dealcraft takes craft-biz (shared kernel), craft-host and craft-biz-ui from
+`github.com/sandraschi/craft-biz` at a pinned tag (`v0.2.0`, see the workspace `Cargo.toml`), so
+it builds from a fresh clone with no sibling checkout. Until 2026-12-12 this was a `../craft-biz`
+relative path.
+
+`cargo run -p xtask -- ci` runs the full gate list (fmt, clippy, tests, assets, layers, wasm,
+deny). `deny` needs `cargo-deny` installed.
+
+## Licence
+
+Dual-licensed under `MIT OR Apache-2.0`. See [LICENSE-MIT](./LICENSE-MIT),
+[LICENSE-APACHE](./LICENSE-APACHE), [NOTICE](./NOTICE) and [ATTRIBUTION.md](./ATTRIBUTION.md).

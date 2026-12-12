@@ -20,7 +20,7 @@ dealcraft-core = { path = "../dealcraft-core" }
 dealcraft-store = { path = "../dealcraft-store" }
 craft-biz.workspace = true
 craft-host.workspace = true
-craft-biz-ui = { path = "../../../craft-biz/crates/craft-biz-ui" }
+craft-biz-ui.workspace = true
 egui = { version = "0.37", default-features = false }
 serde_json.workspace = true
 chrono.workspace = true

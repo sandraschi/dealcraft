@@ -2,6 +2,13 @@
 
 ## 0.1.0 (unreleased)
 
+- Builds from a fresh clone (2026-12-12): craft-biz, craft-host and craft-biz-ui come from
+  `github.com/sandraschi/craft-biz` at tag `v0.2.0` instead of a `../craft-biz` path.
+- Licence files (`LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE`, `ATTRIBUTION.md`), CI on Linux,
+  Windows and macOS, and the fleet craft scaffold: `start.ps1`, `scripts/release.ps1`, the
+  per-user installer script, `xtask` gates and `deny.toml`.
+- `serde_json` 1.0.157 in the lock (RUSTSEC-2026-0649, RUSTSEC-2026-0650).
+
 - Quotes, mail and craft bus (schema v2, migrated with a backup of the old file): quotes with
   AT VAT, discount, validity, revisions and a Typst PDF; company details; `.eml` / maildir mail
   logging and `.eml` drafts; hand-over of won deals (gaincraft), accepted quotes (billcraft),
