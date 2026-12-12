@@ -153,7 +153,16 @@ fn server_without_login_says_so() {
         .unwrap();
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(err.contains("dealcraft login"), "{err}");
+    if cfg!(windows) {
+        assert!(err.contains("dealcraft login"), "{err}");
+    } else {
+        // craft-host saves tokens only in the Windows Credential Manager so far
+        // (docs/gaps.md). Elsewhere the CLI must say that, not pretend a login would help.
+        assert!(
+            err.contains("only wired for Windows Credential Manager"),
+            "{err}"
+        );
+    }
 }
 
 #[test]
