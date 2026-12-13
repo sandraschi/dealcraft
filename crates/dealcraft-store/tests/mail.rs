@@ -148,6 +148,71 @@ fn erase_contact_deletes_mail_log() {
 }
 
 #[test]
+fn erase_matches_whole_addresses_only() {
+    // Regression: erasing ann@ used instr(to_addrs, 'ann@...') and also
+    // deleted mail to joann@, and history scrubbing matched by substring.
+    let mut f = fx();
+    let add = |c: &mut Crm, first: &str, email: &str| {
+        c.contact_add(
+            &NewContact {
+                first_name: first.into(),
+                last_name: "Mocky".into(),
+                email: Some(email.into()),
+                ..Default::default()
+            },
+            "user:joe",
+        )
+        .unwrap()
+        .id
+    };
+    let ann = add(&mut f.c, "Ann", "ann@firma.example");
+    let joann = add(&mut f.c, "Joann", "joann@firma.example");
+    // Sent to Joann only: must survive.
+    f.c.mail_log(
+        &mail("<j1@x>", "joe@us.example", &["joann@firma.example"]),
+        "user:joe",
+    )
+    .unwrap();
+    // From Joann, Ann in copy: names Ann, must go.
+    f.c.mail_log(
+        &mail(
+            "<j2@x>",
+            "joann@firma.example",
+            &["joe@us.example", "Ann@Firma.example"],
+        ),
+        "user:joe",
+    )
+    .unwrap();
+    // Ann's own mail: must go.
+    f.c.mail_log(
+        &mail("<a1@x>", "ann@firma.example", &["joe@us.example"]),
+        "user:joe",
+    )
+    .unwrap();
+    assert_eq!(f.c.mail_list(None, None).unwrap().len(), 3);
+
+    let r = f.c.gdpr_erase_contact(ann, "user:joe").unwrap();
+    assert_eq!(r["mail_deleted"], 2);
+    let left = f.c.mail_list(None, None).unwrap();
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0].message_id, "<j1@x>");
+    assert_eq!(left[0].to, vec!["joann@firma.example".to_string()]);
+
+    // Joann and her history are untouched.
+    assert_eq!(
+        f.c.contact_get(joann).unwrap().email.as_deref(),
+        Some("joann@firma.example")
+    );
+    let joann_history =
+        f.c.events_since(0, 10_000)
+            .unwrap()
+            .into_iter()
+            .filter(|e| e.payload.to_string().contains("joann@firma.example"))
+            .count();
+    assert!(joann_history > 0);
+}
+
+#[test]
 fn send_tasks_flag_roundtrip() {
     let mut f = fx();
     let p = f.c.pipeline_list().unwrap().remove(0);

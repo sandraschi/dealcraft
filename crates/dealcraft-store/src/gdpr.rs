@@ -8,18 +8,59 @@ use crate::{record, Crm, Event, Result};
 use rusqlite::params;
 use serde_json::{json, Value};
 
+/// Whether `needle` occurs in `haystack` as a whole name or address: the
+/// characters around it are not part of a word or an e-mail address. Both
+/// are expected in lower case. `ann@firma.example` does not match inside
+/// `joann@firma.example`, and `ann` does not match inside `joanna`. A full
+/// stop right after the needle counts as the end of a sentence.
+fn mentions(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return false;
+    }
+    let in_word = |c: char| c.is_alphanumeric() || "._%+-@".contains(c);
+    let mut start = 0;
+    while let Some(pos) = haystack[start..].find(needle) {
+        let at = start + pos;
+        let end = at + needle.len();
+        let before_ok = haystack[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !in_word(c));
+        let mut rest = haystack[end..].chars();
+        let after_ok = match rest.next() {
+            None => true,
+            Some('.') => !rest.next().is_some_and(char::is_alphanumeric),
+            Some(c) => !in_word(c),
+        };
+        if before_ok && after_ok {
+            return true;
+        }
+        start = at + needle.chars().next().map_or(1, char::len_utf8);
+    }
+    false
+}
+
+/// Whether one stored address is exactly `target` (already lower case).
+fn same_address(stored: &str, target: &str) -> bool {
+    stored.trim().to_lowercase() == target
+}
+
 /// History rows about a person: their own entity rows, or payloads that
-/// contain any of the given strings (case-insensitive).
+/// name one of the given strings as a whole name or address
+/// (case-insensitive, see [`mentions`]).
 fn matching_events(c: &Crm, entity: &str, id: i64, needles: &[String]) -> Result<Vec<Event>> {
+    let needles: Vec<String> = needles
+        .iter()
+        .map(|n| n.trim().to_lowercase())
+        .filter(|n| !n.is_empty())
+        .collect();
     let all = c.events_since(0, 10_000_000)?;
     Ok(all
         .into_iter()
         .filter(|e| {
             (e.entity == entity && e.entity_id == Some(id)) || {
                 let p = e.payload.to_string().to_lowercase();
-                needles
-                    .iter()
-                    .any(|n| !n.is_empty() && p.contains(&n.to_lowercase()))
+                needles.iter().any(|n| mentions(&p, n))
             }
         })
         .collect())
@@ -94,14 +135,41 @@ impl Crm {
         let mut needles = vec![p.full_name()];
         needles.extend(p.email.clone());
         let events = matching_events(self, "contact", id, &needles)?;
+        let target = p
+            .email
+            .as_deref()
+            .map(|e| e.trim().to_lowercase())
+            .filter(|e| !e.is_empty());
         let sp = self.conn.savepoint()?;
-        // Mail rows carry addresses: drop every row of this contact or
-        // naming its address (before activities, which they point at).
-        let mail_deleted = sp.execute(
-            "DELETE FROM mail_log WHERE contact_id = ?1
-             OR (?2 IS NOT NULL AND (from_addr = ?2 OR instr(to_addrs, ?2) > 0))",
-            params![id, p.email],
-        )?;
+        // Mail rows carry addresses: drop every row of this contact or with
+        // its exact address as sender or one of the recipients (before
+        // activities, which they point at). A substring match here would
+        // also delete mail of joann@ when ann@ is erased.
+        let mut doomed: Vec<i64> = Vec::new();
+        {
+            let mut st = sp.prepare("SELECT id, contact_id, from_addr, to_addrs FROM mail_log")?;
+            let rows = st.query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, Option<i64>>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            })?;
+            for row in rows {
+                let (mail_id, contact_id, from, to) = row?;
+                let named = target.as_deref().is_some_and(|t| {
+                    same_address(&from, t) || to.split(',').any(|a| same_address(a, t))
+                });
+                if contact_id == Some(id) || named {
+                    doomed.push(mail_id);
+                }
+            }
+        }
+        let mut mail_deleted = 0usize;
+        for mail_id in &doomed {
+            mail_deleted += sp.execute("DELETE FROM mail_log WHERE id = ?1", [mail_id])?;
+        }
         let activities_deleted = sp.execute(
             "DELETE FROM activities WHERE contact_id = ?1 AND deal_id IS NULL AND org_id IS NULL AND lead_id IS NULL",
             [id],
@@ -114,9 +182,9 @@ impl Crm {
             "UPDATE deals SET contact_id = NULL WHERE contact_id = ?1",
             [id],
         )?;
-        let leads_scrubbed = match &p.email {
+        let leads_scrubbed = match &target {
             Some(e) => sp.execute(
-                "UPDATE leads SET person_name = NULL, email = NULL, phone = NULL WHERE email = ?1",
+                "UPDATE leads SET person_name = NULL, email = NULL, phone = NULL WHERE lower(trim(email)) = ?1",
                 params![e],
             )?,
             None => 0,
@@ -155,5 +223,36 @@ impl Crm {
         Ok(
             json!({ "activities_deleted": activities_deleted, "history_scrubbed": history_scrubbed }),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{mentions, same_address};
+
+    #[test]
+    fn mentions_whole_names_and_addresses_only() {
+        assert!(mentions(
+            r#"{"to":"ann@firma.example"}"#,
+            "ann@firma.example"
+        ));
+        assert!(!mentions(
+            r#"{"to":"joann@firma.example"}"#,
+            "ann@firma.example"
+        ));
+        assert!(!mentions("ann@firma.example.org", "ann@firma.example"));
+        assert!(mentions("write to ann@firma.example.", "ann@firma.example"));
+        assert!(mentions("ann mocky called", "ann mocky"));
+        assert!(!mentions("joanna mocky called", "anna mocky"));
+        assert!(!mentions("hannes", "ann"));
+        assert!(mentions("joann, ann", "ann"));
+        assert!(!mentions("anything", ""));
+        assert!(mentions("grüße an müller", "müller"));
+    }
+
+    #[test]
+    fn same_address_is_exact_and_case_insensitive() {
+        assert!(same_address(" Ann@Firma.example ", "ann@firma.example"));
+        assert!(!same_address("joann@firma.example", "ann@firma.example"));
     }
 }
