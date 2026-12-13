@@ -1,3 +1,102 @@
+# DealCraft Help
+
+## Get Started
+
+DealCraft is a sales CRM for a small team (2-10 people): leads, organizations, contact people,
+deals in pipelines, activities and follow-ups. It never sends mail or messages by itself.
+
+### First steps
+
+1. **Start the window** (`dealcraft-app`, or `start.bat`).
+2. **Load demo data** into the empty database (Commands, then Load demo data, or
+   `dealcraft demo-seed`).
+3. **Open My work**: your overdue, today and next-7-days activities, open deals and new leads.
+4. **Drag a deal card** on the Pipeline to another stage, and plan its next activity.
+5. **Add a lead and convert it** to a deal once it is qualified.
+
+## Functions
+
+- **Leads**: capture, round-robin owner, qualify, disqualify, convert to a deal.
+- **Organizations and contact people**, with lawful basis and source for each contact.
+- **Pipelines and stages** with probabilities; EUR totals and weighted totals.
+- **Deals**: move, win, lose with a reason, reopen.
+- **Activities**: calls, meetings, notes, due dates, overdue lists.
+- **Quotes** with lines, discount and VAT, revisions, PDF (needs Typst).
+- **Mail logging** from `.eml` files and maildirs, and `.eml` drafts.
+- **Team host**: one database shared by the team, with roles and tokens.
+- **GDPR**: export and erase a contact or lead.
+
+## Usage (GUI, CLI & MCP)
+
+### In the window
+
+Pipeline, My work, Deals, Leads, Quotes, Contacts, Organizations, Activities and Settings.
+Click a row for the detail panel. Ctrl+K shows every tool as a form. "The window" below has the
+details.
+
+### CLI
+
+```powershell
+dealcraft my
+dealcraft board
+dealcraft lead-add "Inbound: pricing question" --person "Joe Mocky" --org "Mocky AG"
+```
+
+Every MCP tool also runs as `dealcraft call <tool> --args '<json>'`.
+
+### MCP
+
+`dealcraft mcp` serves tools such as `deal_my_work`, `deal_lead_add`, `deal_move`,
+`deal_quote_create` and `deal_gdpr_export` (full list in `docs/TOOLS.md`). With `--server` they
+work against the team host.
+
+## Tips & Tricks
+
+- Start the day with `dealcraft my` (or My work).
+- "No next step" marks deals without a planned activity; plan one.
+- When someone leaves, `deal_reassign` hands over all their open leads, deals and activities.
+- Rename an unused stage rather than delete it.
+- Free-mail addresses never decide a lead's organization when you convert it.
+
+## Common Pitfalls & Safety
+
+- **Contacts are personal data (GDPR).** Record the lawful basis; answer access and erasure
+  requests with the GDPR tools. Erasure cannot be undone.
+- **"Changed by X"** means a teammate saved first; reload and redo your change.
+- **When the team host is not reachable**, commands stop with exit code 3 and the window is read
+  only; nothing is written locally.
+- **The team host binds to localhost, a LAN or a Tailscale address**; public addresses are
+  refused. Keep tokens private; each person gets their own.
+- **No undo in the window yet.**
+- **Per-person reports** built on top of DealCraft may need a Betriebsvereinbarung in Austria
+  (see the works council note). Not legal advice.
+- **Demo seed** refuses a database that is not empty.
+
+## Planned Extensions
+
+Not built yet, from `docs/PRD.md` (as of 2026-12-13):
+
+- Forecast and reports.
+- Importers for Zoho, Pipedrive and HubSpot CSV.
+- SMBCraft integration.
+- A release with installer and `.mcpb` bundle.
+- Undo and a login dialog in the window.
+
+Not planned: marketing automation, telephony, a hosted multi-tenant service.
+
+## Other Crafts
+
+- **GainCraft** receives `deal.won`; it sends `renewal.due` and `expansion.requested` back as
+  new deals.
+- **BillCraft** receives `quote.accepted` and drafts an invoice.
+- **ContractCraft** receives `contract.requested`.
+- **TaskCraft** receives `task.requested` for pipelines that send tasks.
+- **FormCraft** sends `form.submitted`, which becomes a lead.
+
+## Reference
+
+The guide that follows was the whole of this file before 2026-12-13 and is kept as it was.
+
 # dealcraft help
 
 Everything below works the same through the CLI, the MCP tools (`docs/TOOLS.md`) and, with
