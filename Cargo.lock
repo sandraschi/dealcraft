@@ -1005,7 +1005,7 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "dealcraft-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "craft-biz",
@@ -1021,7 +1021,7 @@ dependencies = [
 
 [[package]]
 name = "dealcraft-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "craft-biz",
@@ -1036,7 +1036,7 @@ dependencies = [
 
 [[package]]
 name = "dealcraft-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "craft-biz",
@@ -1049,7 +1049,7 @@ dependencies = [
 
 [[package]]
 name = "dealcraft-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "rusqlite",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 - 2026-12-22
+
+- GDPR erase matches whole addresses and names, not parts of them, so it no longer touches other people's records.
+- Window: eleven skins, and a tabbed Help Center with readable tables and links (craft-biz v0.3.7).
+- Installer: asks you to close a running app before installing or uninstalling.
+
 ## 0.1.0 - 2026-12-12 (pre-release)
 
 Published as a GitHub pre-release: the README has no checked feature matrix yet (see

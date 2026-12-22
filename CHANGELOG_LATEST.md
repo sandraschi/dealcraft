@@ -1,3 +1,29 @@
+# DealCraft v0.1.1
+
+**Pre-release**, because the README has no Implemented / Partial / Planned feature matrix yet.
+
+Changes since v0.1.0.
+
+## What is new
+
+- GDPR erase matches whole addresses and names, not parts of them, so it no longer touches other people's records.
+- Window: eleven skins, and a tabbed Help Center with readable tables and links (craft-biz v0.3.7).
+- Installer: asks you to close a running app before installing or uninstalling.
+
+## Downloads (Windows x64)
+
+- `dealcraft-0.1.1-setup.exe`: installer for your user account, no admin rights needed.
+- `dealcraft-app.exe`: the desktop window.
+- `dealcraft.exe`: command line and MCP server.
+- `dealcraft-0.1.1-windows-x64-portable.zip`: the same programs in one folder.
+- `SHA256SUMS.txt`: checksums.
+
+The files are not code-signed. If Windows SmartScreen warns, choose More info > Run anyway.
+
+---
+
+Earlier releases:
+
 # dealcraft 0.1.0
 
 First version: data, CLI, MCP server, team host and the desktop window.

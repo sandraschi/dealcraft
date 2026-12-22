@@ -13,7 +13,7 @@ contractcraft and billcraft take over (hand-over over the craft bus is planned, 
 
 ![DealCraft pipeline board (demo data)](docs/screenshot.png)
 
-Status: **v0.1.0, data + CLI + MCP + team host + desktop window, tested.** Quotes, mail
+Status: **v0.1.1, data + CLI + MCP + team host + desktop window, tested.** Quotes, mail
 logging, the hand-over to the other crafts, forecast and reports, importers and the SMBCraft
 integration are planned (see [docs/PRD.md](docs/PRD.md)). Synthetic demo data only.
 
