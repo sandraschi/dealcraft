@@ -4,7 +4,7 @@
 
 When you are growing a small business, your sales pipeline usually starts in your head and quickly turns into sticky notes and forgotten follow-ups. Enterprise customer-relationship platforms are built for hundred-person sales floors, not a founder trying to keep ten warm conversations moving.
 
-**DealCraft** is a clean, local-first sales pipeline and contact manager for small teams. It tracks legitimate business contacts, active opportunities, deal stages, expected values, and next follow-up steps — all stored privately on your own machine. When a deal is won, it hands the customer and project straight over to your contracting, invoicing, and customer-health apps.
+**DealCraft** is a clean, local-first sales pipeline and contact manager for small teams. It tracks legitimate business contacts, active opportunities, deal stages, expected values, and next follow-up steps - all stored privately on your own machine. When a deal is won, it hands the customer and project straight over to your contracting, invoicing, and customer-health apps.
 
 **What DealCraft deliberately does not do:** It never sends emails or messages by itself, never scrapes or buys contact lists, and keeps you fully in charge of European privacy compliance (General Data Protection Regulation) for the contacts you choose to store.
 
