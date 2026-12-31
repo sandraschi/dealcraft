@@ -159,7 +159,13 @@ pub fn typst_bin() -> String {
 /// Run `typst compile src out`. A missing binary gives an install hint.
 pub fn compile_pdf(src: &Path, out: &Path) -> Result<(), String> {
     let bin = typst_bin();
-    match Command::new(&bin).arg("compile").arg(src).arg(out).output() {
+    let mut cmd = Command::new(&bin);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    match cmd.arg("compile").arg(src).arg(out).output() {
         Err(_) => Err(format!(
             "PDF needs the Typst CLI ({bin} not found). Install it (winget install --id Typst.Typst) or set DEALCRAFT_TYPST; the .typ source is written without it."
         )),
